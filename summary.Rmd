@@ -1,0 +1,59 @@
+---
+title: "Online MATT studies"
+subtitle: "Model summaries"
+author: "Luke Maurits <<luke_maurits@eva.mpg.de>>"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    number_sections: TRUE
+urlcolor: blue
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(brms)
+library(knitr)
+options(width=120)
+
+m_dil_full <- read_rds("model_objects/dil_model_full.rds") %>% add_criterion("loo", nug=1e-10, moment_match=TRUE)
+m_dil_no_age <- read_rds("model_objects/dil_model_no_age.rds") %>% add_criterion("loo", nug=1e-10)
+m_dil_linear_age <- read_rds("model_objects/dil_model_linear_age.rds") %>% add_criterion("loo", nug=1e-10)
+m_dil_no_preds <- read_rds("model_objects/dil_model_no_preds.rds") %>% add_criterion("loo", nug=1e-10)
+
+m_mct_full <- read_rds("model_objects/mct_model_full.rds") %>% add_criterion("loo", nug=1e-10, moment_match=TRUE)
+m_mct_no_age <- read_rds("model_objects/mct_model_no_age.rds") %>% add_criterion("loo", nug=1e-10)
+m_mct_linear_age <- read_rds("model_objects/mct_model_linear_age.rds") %>% add_criterion("loo", nug=1e-10)
+m_mct_no_preds <- read_rds("model_objects/mct_model_no_preds.rds") %>% add_criterion("loo", nug=1e-10)
+```
+
+# Model comparisons
+
+## Dilemma task
+
+```{r}
+loo_compare(m_dil_full, m_dil_no_age, m_dil_no_preds)
+```
+
+## Moral Circle task
+
+```{r}
+loo_compare(m_mct_full, m_mct_no_age, m_mct_no_preds)
+```
+
+# Model summaries
+
+## Dilemma task
+
+```{r}
+summary(m_dil_full)
+```
+
+## Moral Circle task
+
+```{r}
+summary(m_mct_full)
+```
+
+
+
+
