@@ -18,7 +18,7 @@ m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", cores=4, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
+	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
 m <- add_criterion(m, "loo")
 write_rds(m, "model_objects/dil_model_full.rds")
 
@@ -36,7 +36,7 @@ m_no_age <- brm(choice ~ gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + 
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", cores=4, control=list(adapt_delta=0.9))
+	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
 m_no_age <- add_criterion(m_no_age, "loo")
 write_rds(m_no_age, "model_objects/dil_model_no_age.rds")
 
@@ -55,7 +55,7 @@ m_linear_age <- brm(choice ~ zage + gender + mo(diet) + mo(exposure_sum) + mo(sm
 	        prior(normal(0, 2.5),  class="b", coef="zage") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", cores=4, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
+	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
 m_linear_age <- add_criterion(m_linear_age, "loo")
 write_rds(m_linear_age, "model_objects/dil_model_linear_age.rds")
 
@@ -68,6 +68,6 @@ m_no_preds <- brm(choice ~ gp(zage) +
 	        prior(normal(0, 5),  class="b", coef="dilemma_category") +
 	        prior(normal(0, 5),  class="b", coef="log_relation") +
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", cores=4, control=list(adapt_delta=0.9))
+	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
 m_no_preds <- add_criterion(m_no_preds, "loo")
 write_rds(m_no_preds, "model_objects/dil_model_no_preds.rds")
