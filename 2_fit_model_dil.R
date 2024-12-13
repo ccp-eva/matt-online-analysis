@@ -1,7 +1,7 @@
 library(tidyverse)
 library(brms)
 
-d <- read_csv("combined_dil.csv")
+d <- read_csv("data/combined_dil.csv")
 dir.create("model_objects", showWarnings=FALSE)
 
 # Full model
