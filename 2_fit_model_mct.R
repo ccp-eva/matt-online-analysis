@@ -59,8 +59,8 @@ m_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposur
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
 	  data=d, family="cumulative", cores=4, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
-m <- add_criterion(m, "loo")
-write_rds(m, "model_objects/mct_model_linear_age.rds")
+m_linear_age <- add_criterion(m_linear_age, "loo")
+write_rds(m_linear_age, "model_objects/mct_model_linear_age.rds")
 
 # Without individual predictors
 m_no_preds <- brm(mct_position_numeric ~ gp(zage) +
