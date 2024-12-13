@@ -28,7 +28,7 @@ m_no_age <- brm(mct_position_numeric ~ gender + mo(diet) + mo(exposure_sum) + mo
 		   nonhuman + mo(diet):nonhuman + mo(exposure_sum):nonhuman + mo(smart_sum):nonhuman + mo(sentient_sum):nonhuman + mo(sim_sum):nonhuman +
 		   nh_category + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
 		   (0 + nh_category|mct_animal) +
-		   (1|id),
+		   (1+nonhuman+nh_category|id),
 	  prior=prior(normal(0, 5),  class="b", coef="nonhuman") +	# Main effects
 	        prior(normal(0, 5),  class="b", coef="nh_category") +
 	        prior(normal(0, 5),  class="b", coef="gender") +
