@@ -10,13 +10,15 @@ m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) 
 		   nh_category + gp(zage, by=nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
 		   (0 + nh_category|mct_animal) +
 		   (1+nonhuman+nh_category|id),
-	  prior=prior(normal(0, 5),  class="b", coef="nonhuman") +	# Main effects
+	  prior=prior(normal(0, 10), class="Intercept") +
+	        prior(normal(0, 5),  class="b", coef="nonhuman") +	# Main effects
 	        prior(normal(0, 5),  class="b", coef="nh_category") +
 	        prior(normal(0, 5),  class="b", coef="gender") +
 	        prior(normal(0, 5),  class="b", coef="modiet") +
 	        prior(normal(0, 5),  class="b", coef="moexposure_sum") +
-	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
+	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
+	        prior(normal(0, 5),  class="b", coef="mosim_sum") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sdgp") +
 	        prior(exponential(5), class="sd"),
@@ -30,13 +32,15 @@ m_no_age <- brm(mct_position_numeric ~ gender + mo(diet) + mo(exposure_sum) + mo
 		   nh_category + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
 		   (0 + nh_category|mct_animal) +
 		   (1+nonhuman+nh_category|id),
-	  prior=prior(normal(0, 5),  class="b", coef="nonhuman") +	# Main effects
+	  prior=prior(normal(0, 10), class="Intercept") +
+	        prior(normal(0, 5),  class="b", coef="nonhuman") +	# Main effects
 	        prior(normal(0, 5),  class="b", coef="nh_category") +
 	        prior(normal(0, 5),  class="b", coef="gender") +
 	        prior(normal(0, 5),  class="b", coef="modiet") +
 	        prior(normal(0, 5),  class="b", coef="moexposure_sum") +
-	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
+	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
+	        prior(normal(0, 5),  class="b", coef="mosim_sum") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
@@ -49,13 +53,15 @@ m_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposur
 		   nh_category + zage:nh_category + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
 		   (0 + nh_category|mct_animal) +
 		   (1+nonhuman+nh_category|id),
-	  prior=prior(normal(0, 5),  class="b", coef="nonhuman") +	# Main effects
+	  prior=prior(normal(0, 10), class="Intercept") +
+	        prior(normal(0, 5),  class="b", coef="nonhuman") +	# Main effects
 	        prior(normal(0, 5),  class="b", coef="nh_category") +
 	        prior(normal(0, 5),  class="b", coef="gender") +
 	        prior(normal(0, 5),  class="b", coef="modiet") +
 	        prior(normal(0, 5),  class="b", coef="moexposure_sum") +
-	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
+	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
+	        prior(normal(0, 5),  class="b", coef="mosim_sum") +
 	        prior(normal(0, 2.5),  class="b", coef="zage") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
@@ -69,7 +75,7 @@ m_no_preds <- brm(mct_position_numeric ~ gp(zage) +
 		   nh_category + gp(zage, by=nh_category) +
 		   (0 + nh_category|mct_animal) +
 		   (1+nonhuman+nh_category|id),
-	  prior=prior(normal(0, 5),  class="Intercept") +
+	  prior=prior(normal(0, 10),  class="Intercept") +
 	        prior(normal(0, 5),  class="b", coef="nonhuman") +
 	        prior(normal(0, 5),  class="b", coef="nh_category") +
 	        prior(exponential(5), class="sdgp") +
