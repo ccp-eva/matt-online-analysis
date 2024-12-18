@@ -18,8 +18,9 @@ m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) 
 	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
+	        prior(exponential(5), class="sdgp") +
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
+	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
 m <- add_criterion(m, "loo")
 write_rds(m, "model_objects/mct_model_full.rds")
 
@@ -38,7 +39,7 @@ m_no_age <- brm(mct_position_numeric ~ gender + mo(diet) + mo(exposure_sum) + mo
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
+	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
 m_no_age <- add_criterion(m_no_age, "loo")
 write_rds(m_no_age, "model_objects/mct_model_no_age.rds")
 
@@ -58,7 +59,7 @@ m_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposur
 	        prior(normal(0, 2.5),  class="b", coef="zage") +
 	        prior(normal(0, 2.5),  class="b") +	# Interactions
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
+	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
 m_linear_age <- add_criterion(m_linear_age, "loo")
 write_rds(m_linear_age, "model_objects/mct_model_linear_age.rds")
 
@@ -71,7 +72,8 @@ m_no_preds <- brm(mct_position_numeric ~ gp(zage) +
 	  prior=prior(normal(0, 5),  class="Intercept") +
 	        prior(normal(0, 5),  class="b", coef="nonhuman") +
 	        prior(normal(0, 5),  class="b", coef="nh_category") +
+	        prior(exponential(5), class="sdgp") +
 	        prior(exponential(5), class="sd"),
-	  data=d, family="cumulative", iter=4000, chains=8, cores=8, control=list(adapt_delta=0.9), save_pars = save_pars(all = TRUE))
+	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
 m_no_preds <- add_criterion(m_no_preds, "loo")
 write_rds(m_no_preds, "model_objects/mct_model_no_preds.rds")
