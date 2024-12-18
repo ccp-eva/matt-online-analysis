@@ -31,13 +31,13 @@ m_mct_no_preds <- read_rds("model_objects/mct_model_no_preds.rds") %>% add_crite
 ## Dilemma task
 
 ```{r}
-loo_compare(m_dil_full, m_dil_no_age, m_dil_no_preds)
+loo_compare(m_dil_full, m_dil_no_age, m_dil_linear_age, m_dil_no_preds)
 ```
 
 ## Moral Circle task
 
 ```{r}
-loo_compare(m_mct_full, m_mct_no_age, m_mct_no_preds)
+loo_compare(m_mct_full, m_mct_no_age, m_mct_linear_age, m_mct_no_preds)
 ```
 
 # Model summaries
