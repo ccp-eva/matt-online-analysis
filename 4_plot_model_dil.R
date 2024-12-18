@@ -1,0 +1,211 @@
+library(tidyverse)
+library(brms)
+
+dir.create("plots", showWarnings=FALSE)
+
+m <- read_rds("model_objects/dil_model_full.rds")
+d <- m$data
+
+unique_ages <- read_csv("data/meta_data_odc.csv") %>%
+	select(id, age) %>%
+	filter(age > 0) %>%
+	unique() %>%
+	pull(age)
+
+scaled_ages <- scale(unique_ages)
+age_center <- attr(scaled_ages, "scaled:center")
+age_scale <- attr(scaled_ages, "scaled:scale")
+
+# Some utility functions used for all/most plots
+add_missing_vars <- function(m, nd) {
+	participants <- m$data %>%
+		select(id, zage,
+		       exposure_sum,  smart_sum,  sentient_sum,  sim_sum,
+		       exposure_diff, smart_diff, sentient_diff, sim_diff,
+		       ) %>%
+		unique()
+	provided_cols <- colnames(nd)
+	all_cols <- c(
+	       "exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
+	       "exposure_diff", "smart_diff", "sentient_diff", "sim_diff"
+	       )
+	for(x in all_cols) {
+		if(!(x %in% provided_cols)) {
+			nd[[x]] <- median(participants[[x]])
+		}
+	}
+	if(!("zage" %in% provided_cols)) {  
+		nd$zage <- 0
+	}
+	if(!("gender" %in% provided_cols)) {  
+		nd$gender <- 0
+	}
+	if(!("diet" %in% provided_cols)) {  
+		nd$diet <- 1
+	}
+	return(nd)
+}
+
+get_preds <- function(m, nd) {
+	nd <- add_missing_vars(m, nd)
+	preds <- posterior_epred(m, newdata=nd, transform=TRUE, re_formula=NA)#, ndraws=2500)
+	nd$`Save nonhumans` <- colMeans(preds[,,1])
+	nd$`Unsure` <- colMeans(preds[,,2])
+	nd$`Save humans` <- colMeans(preds[,,3])
+	return(nd)
+}
+
+prep_for_plot <- function(d) {
+	d %>%
+	pivot_longer(cols=c("Save nonhumans", "Unsure", "Save humans"), names_to="choice", values_to="prob") %>%
+	mutate(choice = factor(choice, c("Save nonhumans", "Unsure", "Save humans")),
+	       log_relation=factor(log_relation, labels=c("1:100", "1:10", "1:2", "1:1", "2:1", "10:1", "100:1")),
+	       dilemma_category=if_else(dilemma_category==-0.5, "Food animals", "Companion animals")) %>%
+	return
+}
+
+###############################################################################
+# A simple plot showing predictions for an average age ominivore participant
+# whose questionnaire answers are all median values
+###############################################################################
+
+nd <- expand_grid(dilemma_category=unique(m$data$dilemma_category),
+		  log_relation=unique(d$log_relation),
+		  )
+p <- get_preds(m, nd) %>%
+	select(diet, dilemma_category, log_relation, `Save nonhumans`, Unsure, `Save humans`) %>%
+	prep_for_plot() %>%
+	ggplot() +
+        geom_bar(aes(x=log_relation, y=prob, fill=choice), position="stack", stat="identity") +
+	xlab("Human to non-human ratio") +
+	ylab("Probability of choice") +
+        scale_fill_manual(values = c("orange1", "orangered2", "royalblue2")) +
+	facet_wrap(~as.factor(dilemma_category))
+ggsave("plots/average_dilemma_preds_interaction.png", plot=p, scale=0.5)
+
+###############################################################################
+# A plot showing the effect of diet for an average age ominivore participant
+# whose questionnaire answers are all median values
+###############################################################################
+
+nd <- expand_grid(diet=c(1, 2, 3), log_relation=unique(m$data$log_relation), dilemma_category=c(-0.5, 0.5))
+p <- get_preds(m, nd) %>%
+	select(diet, dilemma_category, log_relation, `Save nonhumans`, Unsure, `Save humans`) %>%
+	prep_for_plot() %>%
+	ggplot() +
+        geom_bar(aes(x=log_relation, y=prob, fill=choice), position="stack", stat="identity") +
+	xlab("Human to non-human ratio") +
+	ylab("Probability of choice") +
+        scale_fill_manual(values = c("orange1", "orangered2", "royalblue2")) +
+	facet_grid(diet ~ dilemma_category)
+ggsave("plots/dilemma_diet_interaction.png", plot=p, scale=0.5)
+
+###############################################################################
+# A plot showing the effect of smart sum for an average age ominivore
+# participant whose other questionnaire answers are all median values
+###############################################################################
+
+nd <- expand_grid(smart_sum=unique(d$smart_sum), log_relation=unique(d$log_relation), dilemma_category=c(-0.5, 0.5))
+p <- get_preds(m, nd) %>%
+	select(smart_sum, dilemma_category, log_relation, `Save nonhumans`, Unsure, `Save humans`) %>%
+	prep_for_plot() %>%
+	ggplot() +
+        geom_bar(aes(x=log_relation, y=prob, fill=choice), position="stack", stat="identity") +
+	xlab("Human to non-human ratio") +
+	ylab("Probability of choice") +
+        scale_fill_manual(values = c("orange1", "orangered2", "royalblue2")) +
+	facet_grid(smart_sum ~ dilemma_category)
+ggsave("plots/dilemma_smart_sum_interaction.png", plot=p, scale=0.5)
+
+###############################################################################
+# Age plots
+###############################################################################
+
+do_binned_age_plot <- function(N=10) {
+	# Split sampled age range into N equal bins
+	unique_ages <- d %>%
+		select(id, zage) %>%
+		unique %>%
+		pull(zage)
+	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
+	cutpoints_years <- round(cutpoints*age_scale + age_center)
+	age_bracket_labels <- character()
+	for(i in 1:N) {
+		age_bracket_labels[i] <- paste(cutpoints_years[i], "-", cutpoints_years[i+1] - 1, " years", sep="")
+	}
+
+	# For each age bin, take equally spaced ages along the way (steps of 0.1)
+	# and get predictions from the model for each.
+	# Then average over them all to get predictions for the bin as a whole.
+	# Add each bin's predictions to an overall result table, plot_t
+	plot_t <- tibble(age_bracket=integer(), log_relation=numeric(), dilemma_category=numeric(), `Save nonhumans`=numeric(), Unsure=numeric(), `Save humans`=numeric())
+	for(i in 1:N) {
+		nd <- expand_grid(log_relation=unique(d$log_relation), dilemma_category=c(-0.5, 0.5), zage=seq(cutpoints[i], cutpoints[i+1], 0.1))
+		nd <- add_missing_vars(m, nd)
+		preds <- get_preds(m, nd) %>%
+			group_by(log_relation, dilemma_category) %>%
+			summarise(`Save nonhumans` = mean(`Save nonhumans`),
+				  `Unsure` = mean(`Unsure`),
+				  `Save humans` = mean(`Save humans`))
+		preds$age_bracket <- i
+		plot_t <- rbind(plot_t, preds)
+	}
+
+	# Now plot the averaged predictions
+	p <- plot_t %>%
+		ungroup() %>%
+		prep_for_plot() %>%
+		mutate(age_bracket = factor(age_bracket, labels=age_bracket_labels)) %>%
+		ggplot() +
+		geom_bar(aes(x=log_relation, y=prob, fill=choice), position="stack", stat="identity") +
+		xlab("Human to non-human ratio") +
+		ylab("Probability of choice") +
+		scale_fill_manual(values = c("orange1", "orangered2", "royalblue2")) +
+		facet_grid(dilemma_category ~ age_bracket)
+	# Done
+	return(p)
+}
+
+p <- do_binned_age_plot(5)
+ggsave("plots/dilemma_age_5bins_interaction.png", plot=p, scale=0.5)
+
+p <- do_binned_age_plot(10)
+ggsave("plots/dilemma_age_10bins_interaction.png", plot=p, scale=0.5)
+
+do_individual_age_bin_plot <- function(N=10) {
+	# Split sampled age range into N equal bins
+	unique_ages <- d %>%
+		select(id, zage) %>%
+		unique %>%
+		pull(zage)
+	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
+	cutpoints_years <- round(cutpoints*age_scale + age_center)
+	age_bracket_labels <- character()
+	for(i in 1:N) {
+		age_bracket_labels[i] <- paste(cutpoints_years[i], "-", cutpoints_years[i+1] - 1, " years", sep="")
+	}
+
+	preds <- posterior_epred(m)
+	nd <- m$data %>% select(id, zage, dilemma_category, log_relation, diet, smart_sum)
+	nd$p <- colMeans(preds[,,3])
+	nd$age_bracket_index <- cut(nd$zage, breaks=cutpoints, labels=1:10, include.lowest=T)
+	nd$age_bracket <- age_bracket_labels[nd$age_bracket_index]
+	nd$age_bracket <- factor(nd$age_bracket, age_bracket_labels)
+	nd$dilemma_category <- factor(nd$dilemma_category)
+	plot_t <- nd %>%
+	       mutate(log_relation=factor(log_relation, labels=c("1:100", "1:10", "1:2", "1:1", "2:1", "10:1", "100:1")),
+	       		dilemma_category=if_else(dilemma_category==-0.5, "Food animals", "Companion animals"),
+			`Total smartness ranking` = factor(smart_sum))
+	p <- plot_t %>%
+		ggplot() +
+		geom_hline(yintercept=0.5, linetype="dotted") +
+		geom_line(aes(x=log_relation, y=p, group=id, color=`Total smartness ranking`)) +
+		facet_grid(dilemma_category~age_bracket) +
+		xlab("Human to non-human ratio") +
+		ylab("Probability of choosing to save humans") +
+		theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+	return(p)
+}
+
+p <- do_individual_age_bin_plot()
+ggsave("plots/dilemma_individual_age.png", plot=p, scale=0.5)
