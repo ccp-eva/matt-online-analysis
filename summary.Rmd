@@ -12,6 +12,7 @@ urlcolor: blue
 ```{r setup, include=FALSE}
 library(tidyverse)
 library(brms)
+library(matrixStats)
 library(knitr)
 options(width=120)
 
@@ -54,6 +55,218 @@ summary(m_dil_full)
 summary(m_mct_full)
 ```
 
+# Prediction tables
 
+## Dilemma task
 
+```{r, include=FALSE}
+# Recover age scaling constants
+unique_ages <- read_csv("data/meta_data_odc.csv") %>%
+	select(id, age) %>%
+	filter(age > 0) %>%
+	unique %>%
+	pull(age)
+scaled_ages <- scale(unique_ages)
+age_center <- attr(scaled_ages, "scaled:center")
+age_scale <- attr(scaled_ages, "scaled:scale")
 
+table1 <- tibble(index = integer(),
+		 `Age window` = character(),
+		 `Non-human type` = character(),
+		 `Ratio` = character(),
+		 `Save non-humans` = numeric(),
+		 `Can't decide` = numeric(),
+		 `Save humans` = numeric(),
+)
+
+table2 <- tibble(index = integer(),
+		 `Age window` = character(),
+		 `Post. prob. save 1 humans > 1 nonhuman` = numeric(),
+		 `Post. prob. 100 companion > 100 food` = numeric(),
+		 `Post. prob. 10 companion > 10 food` = numeric(),
+		 `Post. prob. 1 companion > 1 food` = numeric()
+)
+
+# Iterate over age windows
+window_lbs <- c(5,  10, 15, 20, 30, 40, 50, 70)
+window_ubs <- c(9,  14, 19, 29, 39, 49, 69, 89)
+stopifnot(length(window_lbs) == length(window_ubs))
+N_windows <- length(window_lbs)
+for(i in 1:N_windows) {
+	draw_ids <- sample(1:nrow(as_draws_df(m_dil_full)), size=1000)
+
+	ages <- seq(window_lbs[i], window_ubs[i], 1)
+	zages <- (ages - age_center) / age_scale
+
+	nd <- expand_grid(dilemma_category=unique(m_dil_full$data$dilemma_category),
+	                  log_relation=unique(m_dil_full$data$log_relation))
+	nd$diet <- 1
+	nd$gender <- 0
+
+	varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
+		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
+	age_demogs <- m_dil_full$data %>%
+		filter(zage >= zages[i],
+		       zage <  zages[length(zages)]) %>%
+		select(all_of(c("id", varnames))) %>%
+		unique()
+	for(v in varnames) {
+		nd[[v]] <- round(mean(age_demogs[[v]]))
+	}
+
+	nd$zage <- zages[1]
+	nd_window <- nd
+	for(j in 2:length(zages)) {
+		nd$zage <- zages[j]
+		nd_window <- add_row(nd_window, nd)
+	}
+
+	preds <- posterior_epred(m_dil_full, newdata=nd, transform=TRUE, re_formula=NA, draw_ids=draw_ids)
+	nd$`Save non-humans` <- colMeans(preds[,,1])
+	nd$`Can't decide` <- colMeans(preds[,,2])
+	nd$`Save humans` <- colMeans(preds[,,3])
+
+	table1 <- add_row(table1, nd %>% 
+		mutate(index = i,
+		       `Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion"),
+		       Ratio = case_when(log_relation == -2 ~ "100:1",
+		                           log_relation == -1 ~ "10:1",
+		                           log_relation == -0.333333 ~ "2:1",
+		                           log_relation == 0  ~ "1:1",
+		                           log_relation == 0.333333 ~ "1:2",
+		                           log_relation == 1 ~ "1:10",
+		                           log_relation == 2 ~ "1:100"),
+			Ratio = factor(Ratio, c("100:1", "10:1", "2:1", "1:1", "1:2", "1:10", "1:100")),
+		       `Age window` = paste(window_lbs[i], "-", window_ubs[i])) %>%
+		select(index, `Age window`, `Non-human type`, Ratio, `Save non-humans`, `Can't decide`, `Save humans`)
+	)
+
+	# Calculate posterior probability that saving one human is more
+	# likey than saving one non-human
+	nd <- nd %>%
+		select(-`Save non-humans`, -`Can't decide`, -`Save humans`) %>%
+		mutate(dilemma_category = 0) %>%
+		filter(log_relation == 0) %>%
+		unique()
+	mid_preds <- posterior_epred(m_dil_full, newdata=nd, transform=TRUE, re_formula=NA, draw_ids=draw_ids)
+
+	# Calculate posterior probability that coefficient of category is positive in the 100:1 case
+	nd <- tibble(zage = zages, gender=0, diet=1, log_relation=-2, dilemma_category=0.5)
+	for(v in varnames) {
+		nd[[v]] <- round(mean(age_demogs[[v]]))
+	}
+	nd$dilemma_category <- 0.5
+	companion_preds_100 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
+	nd$dilemma_category <- -0.5
+	food_preds_100 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
+
+	nd$log_relation <- -1
+	nd$dilemma_category <- 0.5
+	companion_preds_10 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
+	nd$dilemma_category <- -0.5
+	food_preds_10 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
+
+	nd$log_relation <- 0
+	nd$dilemma_category <- 0.5
+	companion_preds_1 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
+	nd$dilemma_category <- -0.5
+	food_preds_1 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
+
+	table2 <- add_row(table2, index = i, `Age window` = paste(window_lbs[i], "-", window_ubs[i]),
+			  `Post. prob. save 1 humans > 1 nonhuman` = mean(mid_preds[,,3] > mid_preds[,,1]),
+		 	  `Post. prob. 100 companion > 100 food` = mean(companion_preds_100 - food_preds_100 < 0),
+		 	  `Post. prob. 10 companion > 10 food` = mean(companion_preds_10 - food_preds_10 < 0),
+		 	  `Post. prob. 1 companion > 1 food` = mean(companion_preds_1 - food_preds_1 < 0))
+
+}
+```
+
+```{r}
+table1 %>%
+	arrange(index, Ratio) %>%
+	select(-index) %>%
+	kable()
+
+table2 %>%
+	arrange(index) %>%
+	select(-index) %>%
+	kable()
+
+################################
+# CHANGE POINT CODE BEGINS HERE!
+################################
+
+# Construct a dataframe, nd, where age varies from 5 to 25 in one year steps,
+# gender is held at 0 (between -0.5 and 0.5 to average out gender effects),
+# diet is held at 1 (omnivore, the most common value), log_relation=-2 (an
+# extreme form of the dilemma) and dilemma_category at 0 (again to average out
+# moral divide effects, analogus to holding gender=0).
+nd <- tibble(zage = (seq(5, 25) - age_center) / age_scale, gender=0, diet=1, log_relation=-2, dilemma_category=0)
+# Use a loop to also set all the individual level metrics to their mean
+# values
+varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
+	      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
+all_demogs <- m_dil_full$data %>%
+	select(all_of(c("id", varnames))) %>%
+	unique()
+for(v in varnames) {
+	nd[[v]] <- round(mean(all_demogs[[v]]))
+}
+# Ask the model for predictions about this dataframe.  Since the only thing
+# which varies is age, we are basically just asking it to present the age
+# curve to us.  This returns a big matrix, each column corresponds to one
+# of the ages in our 5-25 sequence
+# NB: this *might* give you an error about Gaussian processes.  If it does
+# just try it again!  It happens randomly with small probability depending
+# on which posterior samples are chosen, it's usually not hard to get it
+# to succeed.
+preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA, ndraws=2500)
+
+# Compute posterior means and 95% HPD intervals for each column, and convert
+# age from it's scaled form back to years.  We are constantly using the 3
+# index for the final dimension of preds to get the probability of saving
+# humans specifically - you could change this to 1 or 2 to redo things for
+# saving non-humans or being unsure
+nd$pmean <- colMeans(preds[,,3])
+nd$hpd_lo <- colQuantiles(preds[,,3], probs=0.025)
+nd$hpd_hi <- colQuantiles(preds[,,3], probs=0.975)
+nd$age <- nd$zage*age_scale + age_center
+
+# Plot the curve
+ggplot(nd) +
+	geom_line(aes(x=age, y=pmean)) +
+	geom_point(aes(x=age, y=pmean)) +
+	geom_ribbon(aes(x=age, ymin=hpd_lo, ymax=hpd_hi), alpha=0.25)
+
+# Here we are transforming preds from a matrix with 21 rows (one for
+# each age 5, 6, 7, ..., 25) which gives predictions per age to one
+# with 19 rows which gives *changes* in predictions.  The
+# preds[,2:21,3] gets predictions going from the second age point to
+# the final one, and preds[,1:20,3] goes from the first to the second
+# from last, and we subtract them to get the "steps"
+year_steps <- preds[,2:21,3] - preds[,1:20,3]
+
+# Now we loop through the posterior samples and check for each one
+# which year step was the largest, recording the results as we go so
+# that biggest_steps ends up populated with one estimate per posterior
+# sample
+biggest_steps <- c()
+for(i in 1:dim(year_steps)[1]) {
+	biggest_steps <- c(biggest_steps, which(year_steps[i,] == max(year_steps[i,])))
+}
+
+# Now, we need to transform those biggest ages from indexes along
+# the 5 to 25 sequence into actual ages.  An index of 1 means the
+# change from 5 to 6 was the biggest, so I guess we can count that
+# as the change happening at age 5.5.  Similarly, an index of 2
+# refers to the step from 6 to 7 so should count as 6.5.  So we
+# just need to add 4.5 to the raw values:
+# etc, so we just add 4:
+biggest_steps <- biggest_steps + 4.5
+# Here is the posterior mean value of the biggest step, i.e. our single
+# best guess at that age:
+mean(biggest_steps)	# 16.83
+# We can also put posterior probabilities on any age interval:
+mean((biggest_steps > 15 & biggest_steps < 18)) # 0.728
+mean((biggest_steps > 14 & biggest_steps < 19)) # 0.9128
+```
