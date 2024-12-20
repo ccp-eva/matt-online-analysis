@@ -15,7 +15,7 @@ indiv_priors <-	prior(normal(0, 5),  class="b", coef="gender") +
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosim_sum") +
-	        prior(normal(0, 2.5),  class="b") +	# Interactions
+	        prior(normal(0, 2.5),  class="b")	# Interactions
 
 # Full
 m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +

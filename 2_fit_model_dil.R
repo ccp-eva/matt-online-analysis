@@ -5,8 +5,8 @@ d <- read_csv("data/combined_dil.csv")
 dir.create("model_objects", showWarnings=FALSE)
 
 base_priors <- prior(normal(0, 10),  class="Intercept") +
-	       prior(normal(0, 5),  class="b", coef="nonhuman") +
-	       prior(normal(0, 5),  class="b", coef="nh_category") +
+	       prior(normal(0, 5),  class="b", coef="dilemma_category") +
+	       prior(normal(0, 5),  class="b", coef="log_relation") +
 	       prior(exponential(5), class="sd")
 
 indiv_priors <-	prior(normal(0, 5),  class="b", coef="gender") +
@@ -15,7 +15,7 @@ indiv_priors <-	prior(normal(0, 5),  class="b", coef="gender") +
 	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 5),  class="b", coef="mosim_sum") +
-	        prior(normal(0, 2.5),  class="b") +	# Interactions
+	        prior(normal(0, 2.5),  class="b")	# Interactions
 
 # Full model
 m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
