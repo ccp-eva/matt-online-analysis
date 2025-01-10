@@ -14,7 +14,7 @@ library(tidyverse)
 library(brms)
 library(matrixStats)
 library(knitr)
-options(width=120)
+options(width=120, digits=2)
 
 m_dil_full <- read_rds("model_objects/dil_model_full.rds") %>% add_criterion("loo", nug=1e-10, moment_match=TRUE)
 m_dil_no_age <- read_rds("model_objects/dil_model_no_age.rds") %>% add_criterion("loo", nug=1e-10)
@@ -25,6 +25,19 @@ m_mct_full <- read_rds("model_objects/mct_model_full.rds") %>% add_criterion("lo
 m_mct_no_age <- read_rds("model_objects/mct_model_no_age.rds") %>% add_criterion("loo", nug=1e-10)
 m_mct_linear_age <- read_rds("model_objects/mct_model_linear_age.rds") %>% add_criterion("loo", nug=1e-10)
 m_mct_no_preds <- read_rds("model_objects/mct_model_no_preds.rds") %>% add_criterion("loo", nug=1e-10)
+
+my_summary <- function(x, ...) {
+	x %>%
+		select(...) %>%
+		pivot_longer(cols=everything(), names_to="effect", values_to="b") %>%
+		group_by(effect) %>%
+		summarise(posterior_mean = mean(b),
+			  hpd_lower = quantile(b, p=0.025),
+			  hpd_upper= quantile(b, p=0.975),
+			  dircert = mean(sign(b) == sign(mean(b)))) %>%
+		kable() %>%
+		return
+}
 ```
 
 # Model comparisons
@@ -41,19 +54,122 @@ loo_compare(m_dil_full, m_dil_no_age, m_dil_linear_age, m_dil_no_preds)
 loo_compare(m_mct_full, m_mct_no_age, m_mct_linear_age, m_mct_no_preds)
 ```
 
-# Model summaries
+# Investigating effects
 
 ## Dilemma task
 
-```{r}
-summary(m_dil_full)
+```{r include=FALSE}
+x <- as_draws_df(m_dil_full)
 ```
+
+### Pro-human bias
+
+Pro-human bias in the dilemma task manifests as a preference to save humans even when the number of humans and non-humans is equal (so that species is the only influencing factor), i.e. when `log_relation == 0`.  The two "intercept" terms are directly informative about this, but because it's not super transparent to interpret them in an ordinal model it's easier to just work with outcome predictions.  We can ask the model for the probabilities of the three responses for an average age participant, setting all the individual level predicttors to their most frequent values and averaging over gender and pigs vs cats:
+
+```{r}
+demogs <- m_dil_full$data %>%
+	select(id, diet,
+	       exposure_sum, smart_sum, sentient_sum, sim_sum,
+	       exposure_diff, smart_diff, sentient_diff, sim_diff) %>%
+	unique()
+
+Modes <- function(x) {
+  ux <- unique(x)
+  tab <- tabulate(match(x, ux))
+  ux[tab == max(tab)]
+}
+nd <- expand_grid(log_relation=0,
+		  zage=0, gender=c(-0.5, 0.5), dilemma_category=c(-0.5, 0.5),
+	     diet = Modes(demogs$diet),
+	     exposure_sum = Modes(demogs$exposure_sum),
+	     smart_sum = Modes(demogs$smart_sum),
+	     sentient_sum = Modes(demogs$sentient_sum),
+	     sim_sum = Modes(demogs$sim_sum),
+	     exposure_diff = Modes(demogs$exposure_diff),
+	     smart_diff = Modes(demogs$smart_diff),
+	     sentient_diff = Modes(demogs$sentient_diff),
+	     sim_diff = Modes(demogs$sim_diff))
+preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
+```
+
+The posterior mean probability of rescuing the non-humans is `r mean(preds[,,1])`, of answering "can't decide" is `r mean(preds[,,2])` and rescuing the humans is `r mean(preds[,,3])`, i.e. we have overwhelming evidence of PHB.
+
+The non-interaction coefficients tell us whether or not the extent of this PHB varies with individual level predictors.
+```{r}
+my_summary(x,
+	       b_gender,
+	       bsp_modiet,
+	       bsp_mosmart_sum,
+	       bsp_mosentient_sum,
+	       bsp_mosim_sum)
+```
+
+The 95% CI intervals for the effects of `sentient_sum`, `sim_sum` and `smart_sum` all entirely exclude zero, i.e. we are extremely certain that they have an effect.  The CI interval for the effect of `diet` includes zero but the posterior probability of a negative effect is 0.96 which is still very high and we can claim an effect of diet with confidence.  The only predictor without a clear effect is `gender`, where we have only very weak evidence of a negative effect.
+
+The directions of the effects are mostly unsurprising, negative effects indicate that higher values of the predictor reduce PHB, so PHB is weaker in vegans than omnivores and weaker in people who gave high smartness scores to non-humans.  However, PHB is stronger in people who gave high sentience scores to non-humans.
+
+The effect of `log_relation` gives us some secondary insight into pro-human bias.  A stronger effect of `log_relation` means that the extremely strong preference to save humans decreases more rapidly as the number of non-human animals increases, while a weaker effect means the PHB is ``hard to shift''.  Let's look at these effects:
+
+```{r}
+my_summary(x,
+	b_log_relation,
+	       `bsp_modiet:log_relation`,
+	       `bsp_mosmart_sum:log_relation`,
+	       `bsp_mosentient_sum:log_relation`,
+	       `bsp_mosim_sum:log_relation`)
+```
+
+We are very certain of a positive effect of `log_relation`, i.e. people are sensitive the the numbers of animals.  Only one of the interaction effects has a 95% CI excluding zero, the interaction with `sentient_sum`, but there is still moderate evidence of interactions with `sim_sum` and `smart_sum`, and weak evidence of an interaction with diet.  However, looking at the posterior mean values, these interactions are very small relative to the fixed effect!
+
+### Moral divide
+
+Moral divide in this task is conveyed by the effect of `dilemma_category`:
+
+```{r}
+my_summary(x, b_dilemma_category,
+	       `bsp_modiet:dilemma_category`,
+	       `bsp_dilemma_category:mosmart_diff`,
+	       `bsp_dilemma_category:mosim_diff`,
+	       `bsp_dilemma_category:moexposure_diff`,
+	       `bsp_dilemma_category:mosentient_diff`)
+```
+
+There is very strong evidence of an effect of `dilemma_category`, with the posterior probability that the effect is positive being 0.95.  A positive effect means that saving food animals is more probable than saving companion animals!  There is strong to very strong evidence of interactions with `exposure_diff`, `sentient_diff`, and `sim_diff`, moderate evidence of an interaction with  `smart_diff` and weak evidence of one with `diet`.  The `sim_diff` and `smart_diff` interactions are positive, which makes sense: people who perceive a greater difference in intelligence between food and companion animals show a stronger moral divide.  The `diet` interaction is negative, which also makes sense: people who don't eat animals treat food and companion animals more similarly than people who do eat animals.  Howerver, the `exposure_diff` and `sentient_diff` interactions are also negative, which seems less intuitive.
 
 ## Moral Circle task
 
+### Pro-human bias
+
+In this task, PHB corresponds directly to the effect of the `non_human` predictor:
+
 ```{r}
-summary(m_mct_full)
+x <- as_draws_df(m_mct_full)
+my_summary(x,
+	   b_nonhuman,
+	   `bsp_modiet:nonhuman`,
+	   `bsp_moexposure_sum:nonhuman`,
+	   `bsp_mosmart_sum:nonhuman`,
+	   `bsp_mosentient_sum:nonhuman`,
+	   `bsp_mosim_sum:nonhuman`)
 ```
+
+We see strong evidence of PHB with the 95% CI for `b_nonhuman` excluding zero.  The effect is positive meaning humans are more like to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
+
+### Moral divide
+
+In this task, moral divide corresponds directly to the effect of the `nh_category` predictor:
+
+```{r}
+my_summary(x,
+	   b_nh_category,
+	   `bsp_modiet:nh_category`,
+	   `bsp_nh_category:moexposure_diff`,
+	   `bsp_nh_category:mosmart_diff`,
+	   `bsp_nh_category:mosentient_diff`,
+	   `bsp_nh_category:mosim_diff`)
+```
+
+Here we find moderate evidence of moral divide, with posterior probability 0.8.  The effect is negative meaning, surprisingly, food animals are more likely to be placed in higher circles than companion animals.  There is weak evidence of an interaction with diet, and strong to very strong evidence of interactions with `exposure_diff`, `sentient_diff`, and `smart_diff`.
 
 # Prediction tables
 
