@@ -4,18 +4,17 @@ library(brms)
 d <- read_csv("data/combined_mct.csv")
 dir.create("model_objects", showWarnings=FALSE)
 
-base_priors <- prior(normal(0, 10),  class="Intercept") +
-	       prior(normal(0, 5),  class="b", coef="nonhuman") +
-	       prior(normal(0, 5),  class="b", coef="nh_category") +
-	       prior(exponential(5), class="sd")
+base_priors <- prior(normal(0, 1.5),  class="b", coef="nonhuman") +
+	       prior(normal(0, 1.5),  class="b", coef="nh_category") +
+	       prior(exponential(1.5), class="sd")
 
-indiv_priors <-	prior(normal(0, 5),  class="b", coef="gender") +
-	        prior(normal(0, 5),  class="b", coef="modiet") +
-	        prior(normal(0, 5),  class="b", coef="moexposure_sum") +
-	        prior(normal(0, 5),  class="b", coef="mosmart_sum") +
-	        prior(normal(0, 5),  class="b", coef="mosentient_sum") +
-	        prior(normal(0, 5),  class="b", coef="mosim_sum") +
-	        prior(normal(0, 2.5),  class="b")	# Interactions
+indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
+	        prior(normal(0, 1.5),  class="b", coef="modiet") +
+	        prior(normal(0, 1.5),  class="b", coef="moexposure_sum") +
+	        prior(normal(0, 1.5),  class="b", coef="mosmart_sum") +
+	        prior(normal(0, 1.5),  class="b", coef="mosentient_sum") +
+	        prior(normal(0, 1.5),  class="b", coef="mosim_sum") +
+	        prior(normal(0, 0.75),  class="b")	# Interactions
 
 # Full
 m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -47,7 +46,7 @@ m_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposur
 		   (0 + nh_category|mct_animal) +
 		   (1+nonhuman + nh_category|id),
 	  prior=base_priors + indiv_priors +
-	        prior(normal(0, 2.5),  class="b", coef="zage"),
+	        prior(normal(0, 1.5),  class="b", coef="zage"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
 m_linear_age <- add_criterion(m_linear_age, "loo")
 write_rds(m_linear_age, "model_objects/mct_model_linear_age.rds")
