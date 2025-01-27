@@ -1,6 +1,8 @@
 library(tidyverse)
 library(brms)
 
+set.seed(1234)
+
 d <- read_csv("data/combined_mct.csv")
 dir.create("model_objects", showWarnings=FALSE)
 
