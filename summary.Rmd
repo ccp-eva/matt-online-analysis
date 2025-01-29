@@ -387,6 +387,31 @@ mean((biggest_steps > 15 & biggest_steps < 18)) # 0.728
 mean((biggest_steps > 14 & biggest_steps < 19)) # 0.9128
 ```
 
+# Comparing individuals across tasks
+
+```{r}
+
+# Wrangle random effects
+ranefs <- tibble(ranef(m_mct_full)$id[,1,"Intercept"])
+colnames(ranefs) <- "mct_intercept"
+ranefs$id <- names(ranef(m_mct_full)$id[,1,"Intercept"])
+ranefs$mct_prohuman <- ranef(m_mct_full)$id[,1,"nonhuman"]
+ranefs$mct_moraldiv <- ranef(m_mct_full)$id[,1,"nh_category"]
+ranefs$dil_prohuman <- ranef(m_dil_full)$id[,1,"Intercept"]
+ranefs$dil_moraldiv <- ranef(m_dil_full)$id[,1,"dilemma_category"]
+
+# Correlate pro human bias random effects across tasks
+ids <- unique(c(m_mct_full$data$id, m_dil_full$data$id))
+ids_by_mct_prohuman <- match(ids, ranefs %>% arrange(mct_prohuman) %>% pull(id))
+ids_by_dil_prohuman <- match(ids, ranefs %>% arrange(dil_prohuman) %>% pull(id))
+cor.test(ids_by_mct_prohuman, ids_by_dil_prohuman, method="kendall")
+
+# Correlate moral divide random effects across tasks
+ids_by_mct_moraldiv <- match(ids, ranefs %>% arrange(mct_moraldiv) %>% pull(id))
+ids_by_dil_moraldiv <- match(ids, ranefs %>% arrange(dil_moraldiv) %>% pull(id))
+cor.test(ids_by_mct_moraldiv, ids_by_dil_moraldiv, method="kendall")
+```
+
 # Model diagnostics
 
 ## MCMC sample pair plots
