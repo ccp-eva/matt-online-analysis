@@ -114,6 +114,7 @@ The effect of `log_relation` gives us some secondary insight into pro-human bias
 my_summary(x,
 	b_log_relation,
 	       `bsp_modiet:log_relation`,
+	       `bsp_moexposure_sum:log_relation`,
 	       `bsp_mosmart_sum:log_relation`,
 	       `bsp_mosentient_sum:log_relation`,
 	       `bsp_mosim_sum:log_relation`)
@@ -222,7 +223,7 @@ for(i in 1:N_windows) {
 	varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
 		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
 	age_demogs <- m_dil_full$data %>%
-		filter(zage >= zages[i],
+		filter(zage >= zages[1],
 		       zage <  zages[length(zages)]) %>%
 		select(all_of(c("id", varnames))) %>%
 		unique()
@@ -336,7 +337,8 @@ for(v in varnames) {
 # just try it again!  It happens randomly with small probability depending
 # on which posterior samples are chosen, it's usually not hard to get it
 # to succeed.
-preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA, ndraws=2500)
+preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
+#, ndraws=5000)
 
 # Compute posterior means and 95% HPD intervals for each column, and convert
 # age from it's scaled form back to years.  We are constantly using the 3
@@ -387,6 +389,76 @@ mean((biggest_steps > 15 & biggest_steps < 18)) # 0.728
 mean((biggest_steps > 14 & biggest_steps < 19)) # 0.9128
 ```
 
+## Moral circle task
+
+```{r}
+nd_skel <- m_mct_full$data %>%
+	select(nonhuman, nh_category, mct_animal) %>%
+	unique
+
+window_lbs <- c(5,  10, 15, 20, 30, 40, 50, 70)
+window_ubs <- c(9,  14, 19, 29, 39, 49, 69, 89)
+stopifnot(length(window_lbs) == length(window_ubs))
+N_windows <- length(window_lbs)
+varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
+		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
+
+results <- tibble(window=character(), animal=character(),
+		c1=numeric(), c2=numeric(), c3=numeric())
+
+for(i in 1:N_windows) {
+	draw_ids <- sample(1:nrow(as_draws_df(m_mct_full)), size=1000)
+
+	ages <- seq(window_lbs[i], window_ubs[i], 1)
+	zages <- (ages - age_center) / age_scale
+
+	age_demogs <- m_mct_full$data %>%
+		filter(zage >= zages[1],
+		       zage <  zages[length(zages)]) %>%
+		select(all_of(c("id", "diet", varnames))) %>%
+		unique()
+
+	nd_demogs <- expand_grid(
+		zage = zages,
+		diet = Modes(age_demogs$diet),
+		exposure_sum = Modes(age_demogs$exposure_sum),
+		smart_sum = Modes(age_demogs$smart_sum),
+		sentient_sum = Modes(age_demogs$sentient_sum),
+		sim_sum = Modes(age_demogs$sim_sum),
+		exposure_diff = Modes(age_demogs$exposure_diff),
+		smart_diff = Modes(age_demogs$smart_diff),
+		sentient_diff = Modes(age_demogs$sentient_diff),
+		sim_diff = Modes(age_demogs$sim_diff)
+	)
+	nd_demogs$gender <- 0
+
+	nd <- crossing(nd_skel, nd_demogs)
+
+	preds <- posterior_epred(m_mct_full, newdata=nd,
+			 re_formula=~(0 + nh_category | mct_animal))
+
+	res_win <- tibble(animal=character(), c1=numeric(), c2=numeric(), c3=numeric())
+	for(animal in unique(nd_skel$mct_animal)) {
+		indices <- which(nd$mct_animal == animal)
+		res_win <- add_row(res_win, animal=animal,
+				   c1 = mean(preds[,indices, 1]),
+				   c2 = mean(preds[,indices, 2]),
+				   c3 = mean(preds[,indices, 3]))
+	}
+	res_win$window <- paste(min(ages), max(ages), sep=" - ")
+	results <- add_row(results, arrange(res_win, animal))
+}
+
+results %>%
+	rename(`Age window` = window,
+	       Animal = animal,
+	       `Circle 1` = c1,
+	       `Circle 2` = c2,
+	       `Circle 3` = c3) %>%
+	kable(digits = 2)
+```
+
+
 # Comparing individuals across tasks
 
 ```{r}
@@ -430,21 +502,21 @@ pairs(m_dil_full, variable=c("bsp_dilemma_category:moexposure_diff", "bsp_dilemm
 ### Dilemma model
 
 ```{r}
-pp_check(m_dil_full, ndraws=25)
-pp_check(m_dil_full, ndraws=25, type="dens_overlay_grouped", group="dilemma_category")
-pp_check(m_dil_full, ndraws=25, type="dens_overlay_grouped", group="log_relation")
-pp_check(m_dil_full, ndraws=25, type="dens_overlay_grouped", group="smart_sum")
-pp_check(m_dil_full, ndraws=25, type="dens_overlay_grouped", group="sentient_sum")
-pp_check(m_dil_full, ndraws=25, type="error_scatter_avg_vs_x", x="zage")
+pp_check(m_dil_full, ndraws=50)
+pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="dilemma_category")
+pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="log_relation")
+pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
+pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
+pp_check(m_dil_full, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
 ```
 
 ### Moral circle task
 
 ```{r}
-pp_check(m_mct_full, ndraws=25)
-pp_check(m_mct_full, ndraws=25, type="dens_overlay_grouped", group="nonhuman")
-pp_check(m_mct_full, ndraws=25, type="dens_overlay_grouped", group="nh_category")
-pp_check(m_mct_full, ndraws=25, type="dens_overlay_grouped", group="smart_sum")
-pp_check(m_mct_full, ndraws=25, type="dens_overlay_grouped", group="sentient_sum")
-pp_check(m_mct_full, ndraws=25, type="error_scatter_avg_vs_x", x="zage")
+pp_check(m_mct_full, ndraws=50)
+pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="nonhuman")
+pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="nh_category")
+pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
+pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
+pp_check(m_mct_full, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
 ```
