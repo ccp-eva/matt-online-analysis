@@ -21,8 +21,9 @@ d_dil <- read_csv("data/dilemma_data_long.csv")  %>%
 	                          choice_species == "cantDecide" ~ 2,
 	                          TRUE ~ 1)
 	) %>%
+	rename(h_nh_ratio = log_relation) %>%
 	select(id, ttod_left_right, ttod_side_human, dilemma_category,
-	       log_relation, choice)
+	       h_nh_ratio, choice)
 
 d_demogs <- read_csv("data/meta_data_odc.csv") %>%
 	select(id, age, gender) %>%
