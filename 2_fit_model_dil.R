@@ -7,7 +7,7 @@ d <- read_csv("data/combined_dil.csv")
 dir.create("model_objects", showWarnings=FALSE)
 
 base_priors <- prior(normal(0, 1.5),  class="b", coef="dilemma_category") +
-	       prior(normal(0, 1.5),  class="b", coef="log_relation") +
+	       prior(normal(0, 1.5),  class="b", coef="h_nh_ratio") +
 	       prior(normal(0, 0.75),  class="b") +	# Interactions
 	       prior(exponential(5), class="sd")
 
@@ -21,9 +21,9 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 # Full model
 m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
 		   dilemma_category + gp(zage, by=dilemma_category) + gender:dilemma_category + mo(diet):dilemma_category + mo(exposure_diff):dilemma_category + mo(smart_diff):dilemma_category + mo(sentient_diff):dilemma_category + mo(sim_diff):dilemma_category +
-		   log_relation + gp(zage, by=log_relation) + gender:log_relation + mo(diet):log_relation + mo(exposure_sum):log_relation + mo(smart_sum):log_relation + mo(sentient_sum):log_relation + mo(sim_sum):log_relation +
-		   dilemma_category:log_relation +
-		   (1 + dilemma_category*log_relation | id),
+		   h_nh_ratio + gp(zage, by=h_nh_ratio) + gender:h_nh_ratio + mo(diet):h_nh_ratio + mo(exposure_sum):h_nh_ratio + mo(smart_sum):h_nh_ratio + mo(sentient_sum):h_nh_ratio + mo(sim_sum):h_nh_ratio +
+		   dilemma_category:h_nh_ratio +
+		   (1 + dilemma_category*h_nh_ratio | id),
 	  prior=base_priors + indiv_priors +
 	        prior(exponential(5), class="sdgp"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
@@ -33,9 +33,9 @@ write_rds(m, "model_objects/dil_model_full.rds")
 # Without age
 m_no_age <- brm(choice ~ gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
 		  dilemma_category + gender:dilemma_category + mo(diet):dilemma_category + mo(exposure_diff):dilemma_category + mo(smart_diff):dilemma_category + mo(sentient_diff):dilemma_category + mo(sim_diff):dilemma_category +
-		   log_relation + gender:log_relation + mo(diet):log_relation + mo(exposure_sum):log_relation + mo(smart_sum):log_relation + mo(sentient_sum):log_relation + mo(sim_sum):log_relation +
-		   dilemma_category:log_relation +
-		   (1 + dilemma_category*log_relation | id),
+		   h_nh_ratio + gender:h_nh_ratio + mo(diet):h_nh_ratio + mo(exposure_sum):h_nh_ratio + mo(smart_sum):h_nh_ratio + mo(sentient_sum):h_nh_ratio + mo(sim_sum):h_nh_ratio +
+		   dilemma_category:h_nh_ratio +
+		   (1 + dilemma_category*h_nh_ratio | id),
 	  prior=base_priors + indiv_priors,
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
 m_no_age <- add_criterion(m_no_age, "loo")
@@ -44,9 +44,9 @@ write_rds(m_no_age, "model_objects/dil_model_no_age.rds")
 # With linear age
 m_linear_age <- brm(choice ~ zage + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
 		   dilemma_category + zage:dilemma_category + gender:dilemma_category + mo(diet):dilemma_category + mo(exposure_diff):dilemma_category + mo(smart_diff):dilemma_category + mo(sentient_diff):dilemma_category + mo(sim_diff):dilemma_category +
-		   log_relation + zage:log_relation + gender:log_relation + mo(diet):log_relation + mo(exposure_sum):log_relation + mo(smart_sum):log_relation + mo(sentient_sum):log_relation + mo(sim_sum):log_relation +
-		   dilemma_category:log_relation +
-		   (1 + dilemma_category*log_relation|id),
+		   h_nh_ratio + zage:h_nh_ratio + gender:h_nh_ratio + mo(diet):h_nh_ratio + mo(exposure_sum):h_nh_ratio + mo(smart_sum):h_nh_ratio + mo(sentient_sum):h_nh_ratio + mo(sim_sum):h_nh_ratio +
+		   dilemma_category:h_nh_ratio +
+		   (1 + dilemma_category*h_nh_ratio|id),
 	  prior=base_priors + indiv_priors +
 	        prior(normal(0, 0.375),  class="b", coef="zage"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
@@ -56,9 +56,9 @@ write_rds(m_linear_age, "model_objects/dil_model_linear_age.rds")
 # Without individual predictors
 m_no_preds <- brm(choice ~ gp(zage) + gender +
 		           dilemma_category + gp(zage, by=dilemma_category) + gender:dilemma_category +
-	                   log_relation + gp(zage, by=log_relation) + gender:log_relation +
-		           dilemma_category:log_relation +
-                          (1 + dilemma_category*log_relation|id),
+	                   h_nh_ratio + gp(zage, by=h_nh_ratio) + gender:h_nh_ratio +
+		           dilemma_category:h_nh_ratio +
+                          (1 + dilemma_category*h_nh_ratio|id),
 	  prior=base_priors +
 	        prior(exponential(5), class="sdgp"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
