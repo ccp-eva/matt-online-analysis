@@ -55,7 +55,7 @@ m_linear_age <- add_criterion(m_linear_age, "loo")
 write_rds(m_linear_age, "model_objects/mct_model_linear_age.rds")
 
 # Without individual predictors
-m_no_preds <- brm(mct_position_numeric ~ gp(zage) + gender
+m_no_preds <- brm(mct_position_numeric ~ gp(zage) + gender +
 		   entity + gp(zage, by=entity) + gender:entity +
 		   nh_category + gp(zage, by=nh_category) + gender:nh_category +
 		   (0 + nh_category|mct_animal) +
