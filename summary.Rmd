@@ -64,7 +64,7 @@ x <- as_draws_df(m_dil_full)
 
 ### Pro-human bias
 
-Pro-human bias in the dilemma task manifests as a preference to save humans even when the number of humans and non-humans is equal (so that species is the only influencing factor), i.e. when `log_relation == 0`.  The two "intercept" terms are directly informative about this, but because it's not super transparent to interpret them in an ordinal model it's easier to just work with outcome predictions.  We can ask the model for the probabilities of the three responses for an average age participant, setting all the individual level predicttors to their most frequent values and averaging over gender and pigs vs cats:
+Pro-human bias in the dilemma task manifests as a preference to save humans even when the number of humans and non-humans is equal (so that species is the only influencing factor), i.e. when `h_nh_ratio == 0`.  The two "intercept" terms are directly informative about this, but because it's not super transparent to interpret them in an ordinal model it's easier to just work with outcome predictions.  We can ask the model for the probabilities of the three responses for an average age participant, setting all the individual level predicttors to their most frequent values and averaging over gender and pigs vs cats:
 
 ```{r}
 demogs <- m_dil_full$data %>%
@@ -78,7 +78,7 @@ Modes <- function(x) {
   tab <- tabulate(match(x, ux))
   ux[tab == max(tab)]
 }
-nd <- expand_grid(log_relation=0,
+nd <- expand_grid(h_nh_ratio=0,
 		  zage=0, gender=c(-0.5, 0.5), dilemma_category=c(-0.5, 0.5),
 	     diet = Modes(demogs$diet),
 	     exposure_sum = Modes(demogs$exposure_sum),
@@ -108,19 +108,19 @@ The 95% CI intervals for the effects of `sentient_sum`, `sim_sum` and `smart_sum
 
 The directions of the effects are mostly unsurprising, negative effects indicate that higher values of the predictor reduce PHB, so PHB is weaker in vegans than omnivores and weaker in people who gave high smartness scores to non-humans.  However, PHB is stronger in people who gave high sentience scores to non-humans.
 
-The effect of `log_relation` gives us some secondary insight into pro-human bias.  A stronger effect of `log_relation` means that the extremely strong preference to save humans decreases more rapidly as the number of non-human animals increases, while a weaker effect means the PHB is ``hard to shift''.  Let's look at these effects:
+The effect of `h_nh_ratio` gives us some secondary insight into pro-human bias.  A stronger effect of `h_nh_ratio` means that the extremely strong preference to save humans decreases more rapidly as the number of non-human animals increases, while a weaker effect means the PHB is ``hard to shift''.  Let's look at these effects:
 
 ```{r}
 my_summary(x,
-	b_log_relation,
-	       `bsp_modiet:log_relation`,
-	       `bsp_moexposure_sum:log_relation`,
-	       `bsp_mosmart_sum:log_relation`,
-	       `bsp_mosentient_sum:log_relation`,
-	       `bsp_mosim_sum:log_relation`)
+	b_h_nh_ratio,
+	       `bsp_modiet:h_nh_ratio`,
+	       `bsp_moexposure_sum:h_nh_ratio`,
+	       `bsp_mosmart_sum:h_nh_ratio`,
+	       `bsp_mosentient_sum:h_nh_ratio`,
+	       `bsp_mosim_sum:h_nh_ratio`)
 ```
 
-We are very certain of a positive effect of `log_relation`, i.e. people are sensitive the the numbers of animals.  Only one of the interaction effects has a 95% CI excluding zero, the interaction with `sentient_sum`, but there is still moderate evidence of interactions with `sim_sum` and `smart_sum`, and weak evidence of an interaction with diet.  However, looking at the posterior mean values, these interactions are very small relative to the fixed effect!
+We are very certain of a positive effect of `h_nh_ratio`, i.e. people are sensitive the the numbers of animals.  Only one of the interaction effects has a 95% CI excluding zero, the interaction with `sentient_sum`, but there is still moderate evidence of interactions with `sim_sum` and `smart_sum`, and weak evidence of an interaction with diet.  However, looking at the posterior mean values, these interactions are very small relative to the fixed effect!
 
 ### Moral divide
 
@@ -146,15 +146,15 @@ In this task, PHB corresponds directly to the effect of the `non_human` predicto
 ```{r}
 x <- as_draws_df(m_mct_full)
 my_summary(x,
-	   b_nonhuman,
-	   `bsp_modiet:nonhuman`,
-	   `bsp_moexposure_sum:nonhuman`,
-	   `bsp_mosmart_sum:nonhuman`,
-	   `bsp_mosentient_sum:nonhuman`,
-	   `bsp_mosim_sum:nonhuman`)
+	   b_entity,
+	   `bsp_modiet:entity`,
+	   `bsp_moexposure_sum:entity`,
+	   `bsp_mosmart_sum:entity`,
+	   `bsp_mosentient_sum:entity`,
+	   `bsp_mosim_sum:entity`)
 ```
 
-We see strong evidence of PHB with the 95% CI for `b_nonhuman` excluding zero.  The effect is positive meaning humans are more like to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
+We see strong evidence of PHB with the 95% CI for `b_entity` excluding zero.  The effect is positive meaning humans are more like to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
 
 ### Moral divide
 
@@ -216,7 +216,7 @@ for(i in 1:N_windows) {
 	zages <- (ages - age_center) / age_scale
 
 	nd <- expand_grid(dilemma_category=unique(m_dil_full$data$dilemma_category),
-	                  log_relation=unique(m_dil_full$data$log_relation))
+	                  h_nh_ratio=unique(m_dil_full$data$h_nh_ratio))
 	nd$diet <- 1
 	nd$gender <- 0
 
@@ -246,13 +246,13 @@ for(i in 1:N_windows) {
 	table1 <- add_row(table1, nd %>% 
 		mutate(index = i,
 		       `Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion"),
-		       Ratio = case_when(log_relation == -2 ~ "100:1",
-		                           log_relation == -1 ~ "10:1",
-		                           log_relation == -0.333333 ~ "2:1",
-		                           log_relation == 0  ~ "1:1",
-		                           log_relation == 0.333333 ~ "1:2",
-		                           log_relation == 1 ~ "1:10",
-		                           log_relation == 2 ~ "1:100"),
+		       Ratio = case_when(h_nh_ratio == -2 ~ "100:1",
+		                           h_nh_ratio == -1 ~ "10:1",
+		                           h_nh_ratio == -0.333333 ~ "2:1",
+		                           h_nh_ratio == 0  ~ "1:1",
+		                           h_nh_ratio == 0.333333 ~ "1:2",
+		                           h_nh_ratio == 1 ~ "1:10",
+		                           h_nh_ratio == 2 ~ "1:100"),
 			Ratio = factor(Ratio, c("100:1", "10:1", "2:1", "1:1", "1:2", "1:10", "1:100")),
 		       `Age window` = paste(window_lbs[i], "-", window_ubs[i])) %>%
 		select(index, `Age window`, `Non-human type`, Ratio, `Save non-humans`, `Can't decide`, `Save humans`)
@@ -263,12 +263,12 @@ for(i in 1:N_windows) {
 	nd <- nd %>%
 		select(-`Save non-humans`, -`Can't decide`, -`Save humans`) %>%
 		mutate(dilemma_category = 0) %>%
-		filter(log_relation == 0) %>%
+		filter(h_nh_ratio == 0) %>%
 		unique()
 	mid_preds <- posterior_epred(m_dil_full, newdata=nd, transform=TRUE, re_formula=NA, draw_ids=draw_ids)
 
 	# Calculate posterior probability that coefficient of category is positive in the 100:1 case
-	nd <- tibble(zage = zages, gender=0, diet=1, log_relation=-2, dilemma_category=0.5)
+	nd <- tibble(zage = zages, gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0.5)
 	for(v in varnames) {
 		nd[[v]] <- round(mean(age_demogs[[v]]))
 	}
@@ -277,13 +277,13 @@ for(i in 1:N_windows) {
 	nd$dilemma_category <- -0.5
 	food_preds_100 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
 
-	nd$log_relation <- -1
+	nd$h_nh_ratio <- -1
 	nd$dilemma_category <- 0.5
 	companion_preds_10 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
 	nd$dilemma_category <- -0.5
 	food_preds_10 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
 
-	nd$log_relation <- 0
+	nd$h_nh_ratio <- 0
 	nd$dilemma_category <- 0.5
 	companion_preds_1 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
 	nd$dilemma_category <- -0.5
@@ -315,10 +315,10 @@ table2 %>%
 
 # Construct a dataframe, nd, where age varies from 5 to 25 in one year steps,
 # gender is held at 0 (between -0.5 and 0.5 to average out gender effects),
-# diet is held at 1 (omnivore, the most common value), log_relation=-2 (an
+# diet is held at 1 (omnivore, the most common value), h_nh_ratio=-2 (an
 # extreme form of the dilemma) and dilemma_category at 0 (again to average out
 # moral divide effects, analogus to holding gender=0).
-nd <- tibble(zage = (seq(5, 25) - age_center) / age_scale, gender=0, diet=1, log_relation=-2, dilemma_category=0)
+nd <- tibble(zage = (seq(5, 25) - age_center) / age_scale, gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0)
 # Use a loop to also set all the individual level metrics to their mean
 # values
 varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
@@ -467,7 +467,7 @@ results %>%
 ranefs <- tibble(ranef(m_mct_full)$id[,1,"Intercept"])
 colnames(ranefs) <- "mct_intercept"
 ranefs$id <- names(ranef(m_mct_full)$id[,1,"Intercept"])
-ranefs$mct_prohuman <- ranef(m_mct_full)$id[,1,"nonhuman"]
+ranefs$mct_prohuman <- ranef(m_mct_full)$id[,1,"entity"]
 ranefs$mct_moraldiv <- ranef(m_mct_full)$id[,1,"nh_category"]
 ranefs$dil_prohuman <- ranef(m_dil_full)$id[,1,"Intercept"]
 ranefs$dil_moraldiv <- ranef(m_dil_full)$id[,1,"dilemma_category"]
@@ -504,7 +504,7 @@ pairs(m_dil_full, variable=c("bsp_dilemma_category:moexposure_diff", "bsp_dilemm
 ```{r}
 pp_check(m_dil_full, ndraws=50)
 pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="dilemma_category")
-pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="log_relation")
+pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="h_nh_ratio")
 pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
 pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
 pp_check(m_dil_full, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
@@ -514,7 +514,7 @@ pp_check(m_dil_full, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
 
 ```{r}
 pp_check(m_mct_full, ndraws=50)
-pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="nonhuman")
+pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="entity")
 pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="nh_category")
 pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
 pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")

@@ -2,7 +2,7 @@ library(tidyverse)
 
 d_mct <- read_csv("data/moral_circle_data_odc_long.csv") %>%
 	filter(drop == "no_drop") %>%
-	mutate(nonhuman = case_when(mct_species == "non-human" ~ -0.5,
+	mutate(entity = case_when(mct_species == "non-human" ~ -0.5,
 	                            mct_species == "human"     ~ +0.5,
 				    TRUE ~ 0),
 	       nh_category = case_when(mct_category == "food"      ~ -0.5,
@@ -10,7 +10,7 @@ d_mct <- read_csv("data/moral_circle_data_odc_long.csv") %>%
 	                         mct_category == "human" ~      0.0,
 				 TRUE ~ 0)
 	) %>%
-	select(id, nonhuman, nh_category, mct_animal, mct_position_numeric)
+	select(id, entity, nh_category, mct_animal, mct_position_numeric)
 
 d_dil <- read_csv("data/dilemma_data_long.csv")  %>%
 	filter(dilemma_category != "control") %>%

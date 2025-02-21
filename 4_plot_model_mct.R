@@ -69,7 +69,7 @@ prep_for_plot <- function(d) {
 ###############################################################################
 
 nd <- d %>%
-	select(nonhuman, nh_category, mct_animal) %>%
+	select(entity, nh_category, mct_animal) %>%
 	unique()
 
 p <- get_preds(m, nd) %>%
@@ -85,10 +85,10 @@ ggsave("plots/average_mct_preds.png", plot=p, scale=0.5)
 # Smart sum plot
 ###############################################################################
 
-nd <- tibble(nonhuman=numeric(), nh_category=numeric(), mct_animal=character(), smart_sum=integer())
+nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), smart_sum=integer())
 for(z in min(d$smart_sum):max(d$smart_sum)) {
 	r <- d %>%
-		select(nonhuman, nh_category, mct_animal) %>%
+		select(entity, nh_category, mct_animal) %>%
 		unique()
 	r$smart_sum <- z
 	nd <- add_row(nd, r)
@@ -123,22 +123,22 @@ do_binned_age_plot <- function(N=10) {
 	# and get predictions from the model for each.
 	# Then average over them all to get predictions for the bin as a whole.
 	# Add each bin's predictions to an overall result table, plot_t
-	plot_t <- tibble(nonhuman=numeric(), nh_category=numeric(), mct_animal=character(), `First circle`=numeric(), `Second circle`=numeric(), `Third Circle`=numeric())
+	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First circle`=numeric(), `Second circle`=numeric(), `Third Circle`=numeric())
 	for(i in 1:N) {
-		nd <- tibble(nonhuman=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
+		nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
 		for(j in seq(cutpoints[i], cutpoints[i+1], 0.1)) {
 			nd_inner <- m$data %>%
-				select(nonhuman, nh_category, mct_animal) %>%
+				select(entity, nh_category, mct_animal) %>%
 				unique
 			nd_inner$zage <- j
 			nd <- add_row(nd, nd_inner)
 		}
 		nd <- add_missing_vars(m, nd)
 		nd <- get_preds(m, nd) %>%
-			group_by(nonhuman, nh_category, mct_animal) %>%
-			summarise(`First circle` = mean(`First circle`),
-				  `Second circle` = mean(`Second circle`),
-				  `Third circle` = mean(`Third circle`))
+			group_by(entity, nh_category, mct_animal) %>%
+			summarise(`First` = mean(`First`),
+				  `Second` = mean(`Second`),
+				  `Third` = mean(`Third`))
 		nd$age_bracket <- i
 		plot_t <- rbind(plot_t, nd)
 	}
@@ -179,12 +179,12 @@ do_alt_binned_age_plot <- function(N=10) {
 	# and get predictions from the model for each.
 	# Then average over them all to get predictions for the bin as a whole.
 	# Add each bin's predictions to an overall result table, plot_t
-	plot_t <- tibble(nonhuman=numeric(), nh_category=numeric(), mct_animal=character(), `First circle`=numeric(), `Second circle`=numeric(), `Third Circle`=numeric())
+	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First`=numeric(), `Second`=numeric(), `Third`=numeric())
 	for(i in 1:N) {
-		nd <- tibble(nonhuman=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
+		nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
 		for(j in seq(cutpoints[i], cutpoints[i+1], 0.1)) {
 			nd_inner <- m$data %>%
-				select(nonhuman, nh_category, mct_animal) %>%
+				select(entity, nh_category, mct_animal) %>%
 				filter(mct_animal %in% c("human", "cow", "cat")) %>%
 				unique
 			nd_inner$zage <- j
@@ -193,21 +193,21 @@ do_alt_binned_age_plot <- function(N=10) {
 		nd <- add_missing_vars(m, nd)
 
 		preds <- posterior_epred(m, newdata=nd, #transform=TRUE,
-				 re_formula=mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) + nonhuman + gp(zage, by = nonhuman) + mo(diet):nonhuman + mo(exposure_sum):nonhuman + mo(smart_sum):nonhuman + mo(sentient_sum):nonhuman + mo(sim_sum):nonhuman + nh_category + gp(zage, by = nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category + (0 + nh_category | mct_animal))
+				 re_formula=mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) + entity + gp(zage, by = entity) + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity + nh_category + gp(zage, by = nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category + (0 + nh_category | mct_animal))
 
-		lord_t <- tibble(nonhuman=numeric(), nh_category=numeric(), `Third circle`=numeric())
+		lord_t <- tibble(entity=numeric(), nh_category=numeric(), `Third`=numeric())
 		for(j in 1:nrow(nd)) {
 			lord_t <- add_row(lord_t,
-					  nonhuman=nd$nonhuman[j],
+					  entity=nd$entity[j],
 					  nh_category=nd$nh_category[j],
-					  `Third circle` = preds[,j,3])
+					  `Third` = preds[,j,3])
 		}
 
 		lord <- lord_t %>%
-			group_by(nonhuman, nh_category) %>%
-			summarise(mean = mean(`Third circle`),
-				  hpd_lo = quantile(`Third circle`, probs=0.025),
-				  hpd_hi = quantile(`Third circle`, probs=0.975))
+			group_by(entity, nh_category) %>%
+			summarise(mean = mean(`Third`),
+				  hpd_lo = quantile(`Third`, probs=0.025),
+				  hpd_hi = quantile(`Third`, probs=0.975))
 
 
 		lord$age_bracket <- i
