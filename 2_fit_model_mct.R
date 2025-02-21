@@ -6,7 +6,7 @@ set.seed(1234)
 d <- read_csv("data/combined_mct.csv")
 dir.create("model_objects", showWarnings=FALSE)
 
-base_priors <- prior(normal(0, 1.5),  class="b", coef="nonhuman") +
+base_priors <- prior(normal(0, 1.5),  class="b", coef="entity") +
 	       prior(normal(0, 1.5),  class="b", coef="nh_category") +
 	       prior(exponential(1.5), class="sd")
 
@@ -22,10 +22,10 @@ gp_priors <- prior(exponential(5), class="sdgp")
 
 # Full
 m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
-		   nonhuman + gp(zage, by=nonhuman) + gender:nonhuman + mo(diet):nonhuman + mo(exposure_sum):nonhuman + mo(smart_sum):nonhuman + mo(sentient_sum):nonhuman + mo(sim_sum):nonhuman +
+		   entity + gp(zage, by=entity) + gender:entity + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity +
 		   nh_category + gp(zage, by=nh_category) + gender:nh_category + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
 		   (0 + nh_category|mct_animal) +
-		   (1 + nonhuman + nh_category|id),
+		   (1 + entity + nh_category|id),
 	  prior=base_priors + indiv_priors + gp_priors,
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
 m <- add_criterion(m, "loo")
@@ -33,10 +33,10 @@ write_rds(m, "model_objects/mct_model_full.rds")
 
 # Without age
 m_no_age <- brm(mct_position_numeric ~ gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
-		   nonhuman + gender:nonhuman + mo(diet):nonhuman + mo(exposure_sum):nonhuman + mo(smart_sum):nonhuman + mo(sentient_sum):nonhuman + mo(sim_sum):nonhuman +
+		   entity + gender:entity + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity +
 		   nh_category + gender:nh_category + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
 		   (0 + nh_category|mct_animal) +
-		   (1 + nonhuman + nh_category|id),
+		   (1 + entity + nh_category|id),
 	  prior=base_priors + indiv_priors,
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
 m_no_age <- add_criterion(m_no_age, "loo")
@@ -44,10 +44,10 @@ write_rds(m_no_age, "model_objects/mct_model_no_age.rds")
 
 # With linear age
 m_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
-		   nonhuman + zage:nonhuman + mo(diet):nonhuman + mo(exposure_sum):nonhuman + mo(smart_sum):nonhuman + mo(sentient_sum):nonhuman + mo(sim_sum):nonhuman +
+		   entity + zage:entity + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity +
 		   nh_category + zage:nh_category + gender:nh_category +  mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
 		   (0 + nh_category|mct_animal) +
-		   (1+nonhuman + nh_category|id),
+		   (1+entity + nh_category|id),
 	  prior=base_priors + indiv_priors +
 	        prior(normal(0, 0.375),  class="b", coef="zage"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
@@ -56,10 +56,10 @@ write_rds(m_linear_age, "model_objects/mct_model_linear_age.rds")
 
 # Without individual predictors
 m_no_preds <- brm(mct_position_numeric ~ gp(zage) + gender
-		   nonhuman + gp(zage, by=nonhuman) + gender:nonhuman +
+		   entity + gp(zage, by=entity) + gender:entity +
 		   nh_category + gp(zage, by=nh_category) + gender:nh_category +
 		   (0 + nh_category|mct_animal) +
-		   (1 + nonhuman + nh_category|id),
+		   (1 + entity + nh_category|id),
 	  prior=base_priors + gp_priors,
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
 m_no_preds <- add_criterion(m_no_preds, "loo")
