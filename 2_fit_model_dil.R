@@ -16,7 +16,7 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="moexposure_sum") +
 	        prior(normal(0, 1.5),  class="b", coef="mosmart_sum") +
 	        prior(normal(0, 1.5),  class="b", coef="mosentient_sum") +
-	        prior(normal(0, 1.5),  class="b", coef="mosim_sum") +
+	        prior(normal(0, 1.5),  class="b", coef="mosim_sum")
 
 # Full model
 m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
