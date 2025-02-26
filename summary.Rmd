@@ -525,6 +525,29 @@ pairs(m_dil_full, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_su
 pairs(m_dil_full, variable=c("bsp_dilemma_category:moexposure_diff", "bsp_dilemma_category:mosmart_diff", "bsp_dilemma_category:mosentient_diff", "bsp_dilemma_category:mosim_diff"))
 ```
 
+## Posterior sample correlations
+
+```{r}
+x <- as_draws_df(m_mct_full)
+of_interest <- c()
+for(c in colnames(x)) {
+	if(str_starts(c, "b") & !str_detect(c, "Intercept")) {
+		of_interest <- c(of_interest, c)
+	}
+}
+correls <- tibble(first_param=character(), second_param=character(), correlation=numeric())
+for(i in 1:(length(of_interest)-1)) {
+	for(j in (i+1):length(of_interest)) {
+		correls <- add_row(correls, first_param=of_interest[i], second_param=of_interest[j], correlation=cor(x[[of_interest[i]]], x[[of_interest[j]]]))
+	}
+}
+
+correls %>%
+	arrange(desc(abs(correlation))) %>%
+	head(n=25) %>%
+	kable(digits=2)
+```
+
 ## Posterior predictive checks
 
 ### Dilemma model
