@@ -480,9 +480,9 @@ for(i in 1:N_windows) {
 results %>%
 	rename(`Age window` = window,
 	       Animal = animal,
-	       `Circle 1` = c1,
-	       `Circle 2` = c2,
-	       `Circle 3` = c3) %>%
+	       `Outer circle` = c1,
+	       `Middle circle` = c2,
+	       `Inner circle` = c3) %>%
 	kable(digits = 2)
 ```
 
@@ -519,7 +519,7 @@ cor.test(ids_by_mct_moraldiv, ids_by_dil_moraldiv, method="kendall")
 ```{r}
 pairs(m_mct_full, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
 pairs(m_mct_full, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
-pairs(m_mct_full, variable=c("bsp_moexposure_sum:nonhuman", "bsp_mosmart_sum:nonhuman", "bsp_mosentient_sum:nonhuman", "bsp_mosim_sum:nonhuman"))
+pairs(m_mct_full, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
 
 pairs(m_dil_full, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
 pairs(m_dil_full, variable=c("bsp_dilemma_category:moexposure_diff", "bsp_dilemma_category:mosmart_diff", "bsp_dilemma_category:mosentient_diff", "bsp_dilemma_category:mosim_diff"))
