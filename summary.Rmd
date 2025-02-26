@@ -139,6 +139,18 @@ my_summary(x, b_dilemma_category,
 
 There is very strong evidence of an effect of `dilemma_category`, with the posterior probability that the effect is positive being 0.95.  A positive effect means that saving food animals is more probable than saving companion animals!  There is strong to very strong evidence of interactions with `exposure_diff`, `sentient_diff`, and `sim_diff`, moderate evidence of an interaction with  `smart_diff` and weak evidence of one with `diet`.  The `sim_diff` and `smart_diff` interactions are positive, which makes sense: people who perceive a greater difference in intelligence between food and companion animals show a stronger moral divide.  The `diet` interaction is negative, which also makes sense: people who don't eat animals treat food and companion animals more similarly than people who do eat animals.  Howerver, the `exposure_diff` and `sentient_diff` interactions are also negative, which seems less intuitive.
 
+### Random effects and their correlation
+
+```{r}
+my_summary(x,
+	   "sd_id__Intercept",
+	   "sd_id__dilemma_category",
+	   "sd_id__h_nh_ratio",
+	   "cor_id__Intercept__dilemma_category",
+	   "cor_id__Intercept__h_nh_ratio",
+	   "cor_id__dilemma_category__h_nh_ratio")
+```
+
 ## Moral Circle task
 
 ### Pro-human bias
@@ -175,6 +187,18 @@ my_summary(x,
 ```
 
 Here we find moderate evidence of moral divide, with posterior probability 0.8.  The effect is negative meaning, surprisingly, food animals are more likely to be placed in higher circles than companion animals.  There is weak evidence of an interaction with diet, and strong to very strong evidence of interactions with `exposure_diff`, `sentient_diff`, and `smart_diff`.
+
+### Random effects and their correlation
+
+```{r}
+my_summary(x,
+	   "sd_id__Intercept",
+	   "sd_id__entity",
+	   "sd_id__nh_category",
+	   "cor_id__Intercept__entity",
+	   "cor_id__Intercept__nh_category",
+	   "cor_id__entity__nh_category")
+```
 
 # Prediction tables
 
