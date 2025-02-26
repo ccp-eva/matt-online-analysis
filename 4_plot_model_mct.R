@@ -45,17 +45,17 @@ add_missing_vars <- function(m, nd) {
 get_preds <- function(m, nd) {
 	nd <- add_missing_vars(m, nd)
 	preds <- posterior_epred(m, newdata=nd, transform=TRUE,
-				 re_formula=mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) + nonhuman + gp(zage, by = nonhuman) + mo(diet):nonhuman + mo(exposure_sum):nonhuman + mo(smart_sum):nonhuman + mo(sentient_sum):nonhuman + mo(sim_sum):nonhuman + nh_category + gp(zage, by = nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category + (0 + nh_category | mct_animal))
-	nd$`First circle` <- colMeans(preds[,,1])
-	nd$`Second circle` <- colMeans(preds[,,2])
-	nd$`Third circle` <- colMeans(preds[,,3])
+				 re_formula=mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) + entity + gp(zage, by = entity) + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity + nh_category + gp(zage, by = nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category + (0 + nh_category | mct_animal))
+	nd$`First` <- colMeans(preds[,,1])
+	nd$`Second` <- colMeans(preds[,,2])
+	nd$`Third` <- colMeans(preds[,,3])
 	return(nd)
 }
 
 prep_for_plot <- function(d) {
 	d %>%
-	pivot_longer(cols=c("First circle", "Second circle", "Third circle"), names_to="circle", values_to="prob") %>%
-	mutate(circle = factor(circle, c("First circle", "Second circle", "Third circle")),
+	pivot_longer(cols=c("First", "Second", "Third"), names_to="circle", values_to="prob") %>%
+	mutate(circle = factor(circle, c("First", "Second", "Third")),
 	       group = case_when(mct_animal == "human" ~ "Human",
 	                         mct_animal %in% c("sheep", "chicken", "cow", "pig") ~ "Food animal",
 	                         mct_animal %in% c("cat", "dog", "rabbit", "goldfish") ~ "Companion animal"),
@@ -73,12 +73,27 @@ nd <- d %>%
 	unique()
 
 p <- get_preds(m, nd) %>%
-	select(mct_animal, `First circle`, `Second circle`, `Third circle`) %>%
+	select(mct_animal, `First`, `Second`, `Third`) %>%
 	prep_for_plot() %>%
 	ggplot() +
 	geom_col(aes(x=circle, y=prob, fill=group)) +
-	facet_wrap(~mct_animal)
-ggsave("plots/average_mct_preds.png", plot=p, scale=0.5)
+	facet_wrap(~mct_animal, nrow=1) +
+	theme_light() +
+	scale_fill_manual(name="Group", values = c("orange1", "orangered2", "royalblue2")) +
+	xlab("Circle") +
+	ylab("Probability of choosing circle") +
+	theme(aspect.ratio = 1,
+	      axis.title = element_text(size=6),
+	      axis.text = element_text(size=4),
+	      axis.text.x = element_text(size=3, angle=45),
+	      legend.title = element_text(size=6),
+	      legend.text = element_text(size=4),
+	      legend.key.height = unit(3, "mm"),
+	      legend.key.width = unit(3, "mm"),
+	      strip.background = element_rect(fill="grey90"),
+	      strip.text = element_text(colour="black", size=4))
+
+ggsave("plots/average_mct_preds.png", plot=p, dpi=600, width=160, height=30, units="mm")
 
 
 ###############################################################################
@@ -95,7 +110,7 @@ for(z in min(d$smart_sum):max(d$smart_sum)) {
 }
 
 p <- get_preds(m, nd) %>%
-	select(mct_animal, smart_sum, `First circle`, `Second circle`, `Third circle`) %>%
+	select(mct_animal, smart_sum, `First`, `Second`, `Third`) %>%
 	prep_for_plot() %>%
 	ggplot() +
 	geom_col(aes(x=circle, y=prob, fill=group)) +
@@ -123,7 +138,7 @@ do_binned_age_plot <- function(N=10) {
 	# and get predictions from the model for each.
 	# Then average over them all to get predictions for the bin as a whole.
 	# Add each bin's predictions to an overall result table, plot_t
-	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First circle`=numeric(), `Second circle`=numeric(), `Third Circle`=numeric())
+	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First`=numeric(), `Second`=numeric(), `Third`=numeric())
 	for(i in 1:N) {
 		nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
 		for(j in seq(cutpoints[i], cutpoints[i+1], 0.1)) {
@@ -150,17 +165,37 @@ do_binned_age_plot <- function(N=10) {
 		mutate(age_bracket = factor(age_bracket, labels=age_bracket_labels)) %>%
 		ggplot() +
 		geom_col(aes(x=circle, y=prob, fill=group)) +
-		facet_grid(age_bracket~mct_animal)
+		facet_grid(age_bracket~mct_animal) +
+		scale_fill_manual(name="Group", values = c("orange1", "orangered2", "royalblue2")) +
+		xlab("Circle") +
+		ylab("Probability of choosing circle") +
+		theme(
+		      axis.title = element_text(size=6),
+		      axis.text = element_text(size=4),
+		      legend.title = element_text(size=6),
+		      legend.text = element_text(size=4),
+		      legend.key.height = unit(3, "mm"),
+		      legend.key.width = unit(3, "mm"),
+		      strip.background = element_rect(fill="grey90"),
+		      strip.text = element_text(colour="black", size=4))
+	if(N > 6) {
+		p <- p + theme(axis.text.x = element_text(size=3, angle=45))
+	} else {
+		p <- p + theme(axis.text.x = element_text(size=4, angle=45))
+	}
 
 	# Done
 	return(p)
 }
 
 p <- do_binned_age_plot(5)
-ggsave("plots/mct_age_5bins.png", plot=p, scale=0.5)
-
+ggsave("plots/mct_age_5bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(6)
+ggsave("plots/mct_age_6bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(8)
+ggsave("plots/mct_age_8bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
 p <- do_binned_age_plot(10)
-ggsave("plots/mct_age_10bins.png", plot=p, scale=0.5)
+ggsave("plots/mct_age_10bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
 
 do_alt_binned_age_plot <- function(N=10) {
 	# Split sampled age range into N equal bins
