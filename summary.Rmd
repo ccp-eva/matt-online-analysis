@@ -419,17 +419,78 @@ mean((biggest_steps > 14 & biggest_steps < 19)) # 0.9128
 
 ## Moral circle task
 
+### At mean age, modal individual predictors
+
 ```{r}
 nd_skel <- m_mct_full$data %>%
-	select(nonhuman, nh_category, mct_animal) %>%
+	select(entity, nh_category, mct_animal) %>%
 	unique
 
+varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
+		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
+demogs <- m_dil_full$data %>%
+	select(all_of(c("id", "diet", varnames))) %>%
+	unique()
+
+nd <- nd_skel
+nd$zage <- 0
+nd$gender <- 0
+nd$diet <- Modes(demogs$diet)
+nd$exposure_sum <- Modes(demogs$exposure_sum)
+nd$smart_sum <- Modes(demogs$smart_sum)[1]
+nd$sentient_sum <- Modes(demogs$sentient_sum)
+nd$sim_sum <- Modes(demogs$sim_sum)
+nd$exposure_diff <- Modes(demogs$exposure_diff)
+nd$smart_diff <- Modes(demogs$smart_diff)
+nd$sentient_diff <- Modes(demogs$sentient_diff)
+nd$sim_diff <- Modes(demogs$sim_diff)
+
+preds <- posterior_epred(m_mct_full, newdata=nd,
+		 re_formula =~(0 + nh_category | mct_animal))
+
+nd %>%
+	select(mct_animal) %>%
+	mutate(mct_animal = str_to_title(mct_animal),
+	       c1 = colMeans(preds[,,1]),
+	       c2 = colMeans(preds[,,2]),
+	       c3 = colMeans(preds[,,3])) %>%
+	rename(Animal = mct_animal,
+	       `Outer circle` = c1,
+	       `Middle circle` = c2,
+	       `Inner circle` = c3) %>%
+	arrange(`Outer circle`) %>%
+	kable(digits = 2)
+```
+
+### At mean age, modal individual predictors, food/companion contrast
+
+```{r}
+nd_food <- filter(nd, nh_category == -0.5)
+nd_comp <- filter(nd, nh_category == +0.5)
+
+food_preds <- posterior_epred(m_mct_full, newdata=nd_food, re_formula =~(0 + nh_category | mct_animal))
+comp_preds <- posterior_epred(m_mct_full, newdata=nd_comp, re_formula =~(0 + nh_category | mct_animal))
+
+foo <- 0.25*(comp_preds[,1,3] + comp_preds[,2,3] + comp_preds[,3,3] + comp_preds[,4,3])
+bar <- 0.25*(food_preds[,1,3] + food_preds[,2,3] + food_preds[,3,3] + food_preds[,4,3])
+
+foo <- 0.25*(comp_preds[,1,2] + comp_preds[,2,2] + comp_preds[,3,2] + comp_preds[,4,2])
+bar <- 0.25*(food_preds[,1,2] + food_preds[,2,2] + food_preds[,3,2] + food_preds[,4,2])
+
+foo <- 0.25*(comp_preds[,1,1] + comp_preds[,2,1] + comp_preds[,3,1] + comp_preds[,4,1])
+bar <- 0.25*(food_preds[,1,1] + food_preds[,2,1] + food_preds[,3,1] + food_preds[,4,1])
+
+
+contrast <- comp_preds - food_preds
+```
+
+### Showing developmental shifts
+
+```{r}
 window_lbs <- c(5,  10, 15, 20, 30, 40, 50, 70)
 window_ubs <- c(9,  14, 19, 29, 39, 49, 69, 89)
 stopifnot(length(window_lbs) == length(window_ubs))
 N_windows <- length(window_lbs)
-varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
 
 results <- tibble(window=character(), animal=character(),
 		c1=numeric(), c2=numeric(), c3=numeric())
