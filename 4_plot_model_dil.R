@@ -96,9 +96,19 @@ p <- get_preds(m, nd) %>%
         geom_bar(aes(x=h_nh_ratio, y=prob, fill=choice), position="stack", stat="identity") +
 	xlab("Human to non-human ratio") +
 	ylab("Probability of choice") +
-        scale_fill_manual(values = c("orange1", "orangered2", "royalblue2")) +
-	facet_grid(diet ~ dilemma_category)
-ggsave("plots/dilemma_diet_interaction.png", plot=p, scale=0.5)
+	scale_fill_manual(name="Choice", values = c("orange1", "orangered2", "royalblue2")) +
+	facet_grid(diet ~ dilemma_category) +
+	theme_light() +
+	theme(
+	      axis.title = element_text(size=6),
+	      axis.text = element_text(size=4),
+	      legend.title = element_text(size=6),
+	      legend.text = element_text(size=4),
+	      legend.key.height = unit(3, "mm"),
+	      legend.key.width = unit(3, "mm"),
+	      strip.background = element_rect(fill="grey90"),
+	      strip.text = element_text(colour="black", size=4))
+ggsave("plots/dilemma_diet_interaction.png", plot=p, dpi=600, width=160, height=80, units="mm")
 
 ###############################################################################
 # A plot showing the effect of smart sum for an average age ominivore
@@ -113,15 +123,25 @@ p <- get_preds(m, nd) %>%
         geom_bar(aes(x=h_nh_ratio, y=prob, fill=choice), position="stack", stat="identity") +
 	xlab("Human to non-human ratio") +
 	ylab("Probability of choice") +
-        scale_fill_manual(values = c("orange1", "orangered2", "royalblue2")) +
-	facet_grid(smart_sum ~ dilemma_category)
-ggsave("plots/dilemma_smart_sum_interaction.png", plot=p, scale=0.5)
+	scale_fill_manual(name="Choice", values = c("orange1", "orangered2", "royalblue2")) +
+	facet_grid(smart_sum ~ dilemma_category) +
+	theme_light() +
+	theme(
+	      axis.title = element_text(size=6),
+	      axis.text = element_text(size=4),
+	      legend.title = element_text(size=6),
+	      legend.text = element_text(size=4),
+	      legend.key.height = unit(3, "mm"),
+	      legend.key.width = unit(3, "mm"),
+	      strip.background = element_rect(fill="grey90"),
+	      strip.text = element_text(colour="black", size=4))
+ggsave("plots/dilemma_smart_sum_interaction.png", plot=p, dpi=600, width=160, height=80, units="mm")
 
 ###############################################################################
 # Age plots
 ###############################################################################
 
-do_binned_age_plot <- function(N=10) {
+do_binned_age_plot <- function(m, d, N=10) {
 	# Split sampled age range into N equal bins
 	unique_ages <- d %>%
 		select(id, zage) %>%
@@ -160,17 +180,35 @@ do_binned_age_plot <- function(N=10) {
 		geom_bar(aes(x=h_nh_ratio, y=prob, fill=choice), position="stack", stat="identity") +
 		xlab("Human to non-human ratio") +
 		ylab("Probability of choice") +
-		scale_fill_manual(values = c("orange1", "orangered2", "royalblue2")) +
-		facet_grid(dilemma_category ~ age_bracket)
+		scale_fill_manual(name="Choice", values = c("orange1", "orangered2", "royalblue2")) +
+		facet_grid(dilemma_category ~ age_bracket) +
+		theme_light() +
+                theme(
+                      axis.title = element_text(size=6),
+                      axis.text = element_text(size=4),
+                      legend.title = element_text(size=6),
+                      legend.text = element_text(size=4),
+                      legend.key.height = unit(3, "mm"),
+                      legend.key.width = unit(3, "mm"),
+                      strip.background = element_rect(fill="grey90"),
+                      strip.text = element_text(colour="black", size=4))
+	if(N > 6) {
+		p <- p + theme(axis.text.x = element_text(size=3, angle=45))
+	} else {
+		p <- p + theme(axis.text.x = element_text(size=4, angle=45))
+	}
 	# Done
 	return(p)
 }
 
-p <- do_binned_age_plot(5)
-ggsave("plots/dilemma_age_5bins_interaction.png", plot=p, scale=0.5)
-
-p <- do_binned_age_plot(10)
-ggsave("plots/dilemma_age_10bins_interaction.png", plot=p, scale=0.5)
+p <- do_binned_age_plot(m, d, N=5)
+ggsave("plots/dilemma_age_5bins_interaction.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(m, d, N=6)
+ggsave("plots/dilemma_age_6bins_interaction.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(m, d, N=8)
+ggsave("plots/dilemma_age_8bins_interaction.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(m, d, 10)
+ggsave("plots/dilemma_age_10bins_interaction.png", plot=p, dpi=600, width=160, height=80, units="mm")
 
 do_individual_age_bin_plot <- function(N=10) {
 	# Split sampled age range into N equal bins
