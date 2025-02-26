@@ -113,6 +113,7 @@ The effect of `h_nh_ratio` gives us some secondary insight into pro-human bias. 
 ```{r}
 my_summary(x,
 	b_h_nh_ratio,
+	       `b_gender:h_nh_ratio`,
 	       `bsp_modiet:h_nh_ratio`,
 	       `bsp_moexposure_sum:h_nh_ratio`,
 	       `bsp_mosmart_sum:h_nh_ratio`,
@@ -128,6 +129,7 @@ Moral divide in this task is conveyed by the effect of `dilemma_category`:
 
 ```{r}
 my_summary(x, b_dilemma_category,
+	       `b_gender:dilemma_category`,
 	       `bsp_modiet:dilemma_category`,
 	       `bsp_dilemma_category:mosmart_diff`,
 	       `bsp_dilemma_category:mosim_diff`,
@@ -147,6 +149,7 @@ In this task, PHB corresponds directly to the effect of the `non_human` predicto
 x <- as_draws_df(m_mct_full)
 my_summary(x,
 	   b_entity,
+	   `b_gender:entity`,
 	   `bsp_modiet:entity`,
 	   `bsp_moexposure_sum:entity`,
 	   `bsp_mosmart_sum:entity`,
@@ -163,6 +166,7 @@ In this task, moral divide corresponds directly to the effect of the `nh_categor
 ```{r}
 my_summary(x,
 	   b_nh_category,
+	   `b_gender:nh_category`,
 	   `bsp_modiet:nh_category`,
 	   `bsp_nh_category:moexposure_diff`,
 	   `bsp_nh_category:mosmart_diff`,
