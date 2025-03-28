@@ -35,13 +35,13 @@ d_demogs <- read_csv("data/meta_data_odc.csv") %>%
 
 d_questions <- read_csv("data/questions_odc.csv") %>%
 	mutate(exposure_sum = exposure_cow + exposure_cat,
-	       exposure_diff = abs(exposure_cow - exposure_cat),
+	       exposure_diff = exposure_cow - exposure_cat,
 	       smart_sum = (intelligence_human - intelligence_cow) + (intelligence_human - intelligence_cat),
-	       smart_diff = abs(intelligence_cow - intelligence_cat),
+	       smart_diff = intelligence_cow - intelligence_cat,
 	       sentient_sum = (pain_human - pain_cow) + (pain_human - pain_cat) + (feelings_human - feelings_cow) + (feelings_human - feelings_cat),
-	       sentient_diff = abs((pain_cow + feelings_cow) - (pain_cat + feelings_cat)),
+	       sentient_diff = (pain_cow + feelings_cow) - (pain_cat + feelings_cat),
 	       sim_sum = similarity_cow + similarity_cat,
-	       sim_diff = abs(similarity_cow - similarity_cat),
+	       sim_diff = similarity_cow - similarity_cat,
 	       diet = case_when(dietary_habit == "omnivore" ~ 1,
 	                        dietary_habit == "vegetarian" ~ 2,
 	                        dietary_habit == "vegan" ~ 3)

@@ -18,6 +18,10 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 1.5),  class="b", coef="mosim_sum")
 
+# ADJUSTMENT as in mini mct
+d$sentient_sum[d$sentient_sum == -10| d$sentient_sum == -5] <- -1
+d$sentient_sum[d$smart_sum == -6] <- -5
+
 # Full model
 m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
 		   dilemma_category + gp(zage, by=dilemma_category) + gender:dilemma_category + mo(diet):dilemma_category + mo(exposure_diff):dilemma_category + mo(smart_diff):dilemma_category + mo(sentient_diff):dilemma_category + mo(sim_diff):dilemma_category +
@@ -27,8 +31,15 @@ m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum
 	  prior=base_priors + indiv_priors +
 	        prior(exponential(5), class="sdgp"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m <- add_criterion(m, "loo")
+m <- add_criterion(m, "loo", moment_match = TRUE)
 write_rds(m, "model_objects/dil_model_full.rds")
+
+m <- read_rds("model_objects/dil_model_full.rds")
+loo_m <- loo(m)
+print(loo_m, digits = 3)
+problematic_obs <- which(loo_m$diagnostics$pareto_k > 0.7)
+print(problematic_obs)
+
 
 # Without age
 m_no_age <- brm(choice ~ gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -38,7 +49,7 @@ m_no_age <- brm(choice ~ gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + 
 		   (1 + dilemma_category*h_nh_ratio | id),
 	  prior=base_priors + indiv_priors,
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
-m_no_age <- add_criterion(m_no_age, "loo")
+m_no_age <- add_criterion(m_no_age, "loo", moment_match = TRUE)
 write_rds(m_no_age, "model_objects/dil_model_no_age.rds")
 
 # With linear age
@@ -50,17 +61,20 @@ m_linear_age <- brm(choice ~ zage + gender + mo(diet) + mo(exposure_sum) + mo(sm
 	  prior=base_priors + indiv_priors +
 	        prior(normal(0, 0.375),  class="b", coef="zage"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
-m_linear_age <- add_criterion(m_linear_age, "loo")
+m_linear_age <- add_criterion(m_linear_age, "loo", moment_match = TRUE)
 write_rds(m_linear_age, "model_objects/dil_model_linear_age.rds")
 
 # Without individual predictors
-m_no_preds <- brm(choice ~ gp(zage) + gender +
-		           dilemma_category + gp(zage, by=dilemma_category) + gender:dilemma_category +
-	                   h_nh_ratio + gp(zage, by=h_nh_ratio) + gender:h_nh_ratio +
+m_no_preds <- brm(choice ~ gp(zage) + 
+		           dilemma_category + gp(zage, by=dilemma_category) +
+	                   h_nh_ratio + gp(zage, by=h_nh_ratio) + 
 		           dilemma_category:h_nh_ratio +
                           (1 + dilemma_category*h_nh_ratio|id),
 	  prior=base_priors +
 	        prior(exponential(5), class="sdgp"),
-	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
-m_no_preds <- add_criterion(m_no_preds, "loo")
+	  data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
+m_no_preds <- add_criterion(m_no_preds, "loo", moment_match = TRUE)
 write_rds(m_no_preds, "model_objects/dil_model_no_preds.rds")
+
+#
+loo_compare(m, m_no_age, m_linear_age, m_no_preds)
