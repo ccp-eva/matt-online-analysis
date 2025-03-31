@@ -21,8 +21,9 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 gp_priors <- prior(exponential(5), class="sdgp")
 
 # ADJUSTMENT as in mini mct
-d$sentient_sum[d$sentient_sum == -10| d$sentient_sum == -5] <- -1
-d$sentient_sum[d$smart_sum == -6] <- -5
+d$sentient_sum[d$sentient_sum < -1] <- -1
+d$smart_sum[d$smart_sum < -2] <- -2
+#d$exposure_diff[d$exposure_diff > 1] <- 2
 
 # Full
 m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -31,8 +32,8 @@ m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) 
            (0 + nh_category|mct_animal) +
            (1 + entity + nh_category|id),
          prior=base_priors + indiv_priors + gp_priors,
-         data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m <- add_criterion(m, "loo", moment_match = TRUE)
+         data=d, family="cumulative", iter=10000, chains=5, cores=5, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
+m <- add_criterion(m, "loo", reloo = TRUE)
 write_rds(m, "model_objects/mct_model_full.rds")
 
 # Without age
