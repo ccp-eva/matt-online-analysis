@@ -23,14 +23,18 @@ gp_priors <- prior(exponential(5), class="sdgp")
 # reduced dataset
 d_mini <- d %>% filter (mct_animal == "cow" | mct_animal == "cat" | mct_animal == "human")
 
-# 
+# re-mapping values to increase stability
 table(d_mini$sentient_sum)
 hist(d_mini$sentient_sum)
 table(d_mini$smart_sum)
 hist(d_mini$smart_sum)
-# re-mapping values to increase stability
-d_mini$sentient_sum[d_mini$sentient_sum == -10| d_mini$sentient_sum == -5] <- -1
-d_mini$sentient_sum[d_mini$smart_sum == -6] <- -5
+# 
+d_mini$sentient_sum[d_mini$sentient_sum < -1] <- -1
+d_mini$smart_sum[d_mini$smart_sum < -2] <- -2
+
+# alternative
+# d_mini$sentient_sum[d_mini$sentient_sum < -1] <- -1
+# d_mini$smart_sum[d_mini$smart_sum < -2] <- -2
 
 # Full - reduced (mini) MCT - only cat & cow)
 m_mini <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -48,6 +52,7 @@ summary(m_mini)
 
 loo_mini <- loo(m_mini)
 print(loo_mini, digits = 3)
+d_mini[16, ]
 
 
 # Without age
@@ -63,6 +68,8 @@ m_mini_no_age <- add_criterion(m_mini_no_age, "loo", moment_match = TRUE, reloo 
 write_rds(m_mini_no_age, "model_objects/mct_model_no_age_mini.rds")
 
 d_mini[16, ]
+loo_mini_no_age <- loo(m_mini_no_age)
+print(loo_mini_no_age, digits = 3)
 
 # With linear age
 m_mini_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -71,8 +78,8 @@ m_mini_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(ex
                            (1+entity + nh_category|id),
                          prior=base_priors + indiv_priors +
                            prior(normal(0, 1.5),  class="b", coef="zage"),
-                         data=d_mini, family="cumulative", iter=5000,  
-                         chains=4, cores=4,  control = list(adapt_delta = 0.95), 
+                         data=d_mini, family="cumulative", iter=10000,  
+                         chains=5, cores=5,  control = list(adapt_delta = 0.95), 
                          save_pars = save_pars(all = TRUE))
 m_mini_linear_age <- add_criterion(m_mini_linear_age, "loo", moment_match = TRUE, reloo = TRUE)
 write_rds(m_mini_linear_age, "model_objects/mct_model_linear_age_mini.rds")
@@ -93,10 +100,9 @@ m_mini_no_preds <- add_criterion(m_mini_no_preds, "loo", moment_match = TRUE)
 write_rds(m_mini_no_preds, "model_objects/mct_model_no_preds_mini.rds")
 
 # Comparison
-m_mini <- read_rds("model_objects/mct_model_full_mini")
-m_mini_no_age <- read_rds("model_objects/mct_model_no_age_mini")
-m_mini_linear_age <- read_rds("model_objects/mct_model_linear_age_mini")
-m_mini_no_preds <- read_rds("model_objects/mct_model_no_preds_mini")
+# m_mini <- read_rds("model_objects/mct_model_full_mini.rds")
+# m_mini_no_age <- read_rds("model_objects/mct_model_no_age_mini.rds")
+# m_mini_linear_age <- read_rds("model_objects/mct_model_linear_age_mini.rds")
 loo_compare(m_mini, m_mini_no_age, m_mini_linear_age, m_mini_no_preds)
 
 
