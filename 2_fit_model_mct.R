@@ -21,9 +21,10 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 gp_priors <- prior(exponential(5), class="sdgp")
 
 # ADJUSTMENT as in mini mct
-d$sentient_sum[d$sentient_sum < -1] <- -1
-d$smart_sum[d$smart_sum < -2] <- -2
-#d$exposure_diff[d$exposure_diff > 1] <- 2
+# d$sentient_sum[d$sentient_sum == -10] <- -2
+# d$sentient_sum[d$sentient_sum == -5] <- -1
+# d$smart_sum[d$smart_sum == -6] <- -5
+
 
 # Full
 m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -33,7 +34,12 @@ m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) 
            (1 + entity + nh_category|id),
          prior=base_priors + indiv_priors + gp_priors,
          data=d, family="cumulative", iter=10000, chains=5, cores=5, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m <- add_criterion(m, "loo", reloo = TRUE)
+m <- add_criterion(m, "loo", moment_match = TRUE)
+
+loo_m <- loo(m)
+which(loo_m$diagnostics$pareto_k > 0.7)
+length(pareto_k_ids(loo(m)))
+
 write_rds(m, "model_objects/mct_model_full.rds")
 
 # Without age
@@ -70,4 +76,5 @@ m_no_preds <- brm(mct_position_numeric ~ gp(zage) +
 m_no_preds <- add_criterion(m_no_preds, "loo", moment_match = TRUE)
 write_rds(m_no_preds, "model_objects/mct_model_no_preds.rds")
 
+#
 loo_compare(m, m_no_age, m_linear_age, m_no_preds)
