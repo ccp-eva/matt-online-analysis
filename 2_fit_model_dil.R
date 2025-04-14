@@ -18,24 +18,10 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 1.5),  class="b", coef="mosim_sum")
 
-# ADJUSTMENT as in mini mct
-d$sentient_sum[d$sentient_sum < -1] <- -1
-d$smart_sum[d$smart_sum < -2] <- -2
-#d$exposure_diff[d$exposure_diff > 1] <- 2
-
-#
-#hist(d$smart_diff)
-#table(d$smart_diff)
-#hist(d$sentient_diff)
-#table(d$sentient_diff)
-#hist(d$exposure_diff)
-#table(d$exposure_diff) # all above 1 -> 2
-#hist(d$exposure_sum)
-#table(d$exposure_sum) 
-#hist(d$sim_sum)
-#table(d$sim_sum) 
-#hist(d$sim_diff)
-#table(d$sim_diff) 
+# ADJUSTMENT
+# d$sentient_sum[d$sentient_sum == -10] <- -2
+# d$sentient_sum[d$sentient_sum == -5] <- -1
+# d$smart_sum[d$smart_sum == -6] <- -5
 
 # Full model
 m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -45,7 +31,7 @@ m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum
 		   (1 + dilemma_category*h_nh_ratio | id),
 	  prior=base_priors + indiv_priors +
 	        prior(exponential(5), class="sdgp"),
-	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.999), save_pars = save_pars(all = TRUE))
+	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.999, max_treedepth = 12), save_pars = save_pars(all = TRUE))
 m <- add_criterion(m, "loo", moment_match = TRUE)
 write_rds(m, "model_objects/dil_model_full.rds")
 
