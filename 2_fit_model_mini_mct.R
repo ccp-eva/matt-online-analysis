@@ -20,22 +20,10 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 
 gp_priors <- prior(exponential(5), class="sdgp")
 
-
-# re-mapping values to increase stability
-# table(d$sentient_diff)
-# hist(d$sentient_sum)
-# table(d$sim_sum)
-# hist(d$smart_sum)
-# table(d$exposure_sum)
-# 
-# d$sentient_sum[d$sentient_sum == -10] <- -2
-# d$sentient_sum[d$sentient_sum == -5] <- -1
-# d$smart_sum[d$smart_sum == -6] <- -5
-
-# reduced dataset
+# reduced data set - only human, cat & cow
 d_mini <- d %>% filter (mct_animal == "cow" | mct_animal == "cat" | mct_animal == "human")
 
-# Full - reduced (mini) MCT - only cat & cow)
+# Full - reduced (mini) MCT 
 m_mini <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
                 entity + gp(zage, by=entity) + gender:entity + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity +
                 nh_category + gp(zage, by=nh_category) + gender:nh_category + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
@@ -45,7 +33,7 @@ m_mini <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_
               data=d_mini, family="cumulative", iter=5000, 
               chains=4, cores=4,  control = list(adapt_delta = 0.95), 
               save_pars = save_pars(all = TRUE))
-m_mini <- add_criterion(m_mini, "loo", moment_match=TRUE)
+m_mini <- add_criterion(m_mini, "loo", moment_match = TRUE)
 write_rds(m_mini, "model_objects/mct_model_full_mini.rds")
 
 # Without age
@@ -57,12 +45,8 @@ m_mini_no_age <- brm(mct_position_numeric ~ gender + mo(diet) + mo(exposure_sum)
                      data=d_mini, family="cumulative", iter=5000,  
                      chains=4, cores=4,  control = list(adapt_delta = 0.95), 
                      save_pars = save_pars(all = TRUE))
-m_mini_no_age <- add_criterion(m_mini_no_age, "loo", reloo = TRUE)
+m_mini_no_age <- add_criterion(m_mini_no_age, "loo", moment_match = TRUE)
 write_rds(m_mini_no_age, "model_objects/mct_model_no_age_mini.rds")
-
-# loo_m <- loo(m_mini_no_age)
-# which(loo_m$diagnostics$pareto_k > 0.7)
-# length(pareto_k_ids(loo(m)))
 
 # With linear age
 m_mini_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -91,71 +75,4 @@ m_mini_no_preds <- add_criterion(m_mini_no_preds, "loo", moment_match = TRUE)
 write_rds(m_mini_no_preds, "model_objects/mct_model_no_preds_mini.rds")
 
 # Comparison
-# m_mini <- read_rds("model_objects/mct_model_full_mini.rds")
-# m_mini_no_age <- read_rds("model_objects/mct_model_no_age_mini.rds")
-# m_mini_linear_age <- read_rds("model_objects/mct_model_linear_age_mini.rds")
 loo_compare(m_mini, m_mini_no_age, m_mini_linear_age, m_mini_no_preds)
-
-
-# Inspections of best-fitting model
-# Model fit
-pp_check(m_mini, ndraws = 50)
-pp_check(m_mini, ndraws=70, type="dens_overlay_grouped", group="entity")
-pp_check(m_mini, ndraws=100, type="dens_overlay_grouped", group="nh_category")
-pp_check(m_mini, ndraws=100, type="dens_overlay_grouped", group="smart_sum")
-pp_check(m_mini, ndraws=100, type="dens_overlay_grouped", group="sentient_sum")
-pp_check(m_mini, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
-
-
-###
-pairs(m_mini, variable = c("b_gender", "b_nh_category", "b_entity"))
-pairs(m_mini, variable = c("b_gender:nh_category", "b_nh_category"))
-pairs(m_mini, variable = c("cor_id__Intercept__entity", "cor_id__Intercept__nh_category", "cor_id__entity__nh_category"))
-pairs(m_mini, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
-
-# pairs(m_mini_no_age, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
-# pairs(m_mini_no_age, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
-
-# effect summaries
-library(posterior)
-library(matrixStats)
-library(knitr)
-
-my_summary <- function(x, ...) {
-  x %>%
-    select(...) %>%
-    pivot_longer(cols=everything(), names_to="effect", values_to="b") %>%
-    group_by(effect) %>%
-    summarise(posterior_mean = mean(b),
-              hpd_lower = quantile(b, p=0.025),
-              hpd_upper= quantile(b, p=0.975),
-              dircert = mean(sign(b) == sign(mean(b)))) %>%
-    kable() %>%
-    return
-}
-names(x)
-x <- as_draws_df(m_mini)
-my_summary(x,
-           b_entity,
-           `b_gender:entity`,
-           `bsp_modiet:entity`,
-           `bsp_moexposure_sum:entity`,
-           `bsp_mosmart_sum:entity`,
-           `bsp_mosentient_sum:entity`,
-           `bsp_mosim_sum:entity`)
-my_summary(x,
-           b_nh_category,
-           `b_gender:nh_category`,
-           `bsp_modiet:nh_category`,
-           `bsp_nh_category:moexposure_diff`,
-           `bsp_nh_category:mosmart_diff`,
-           `bsp_nh_category:mosentient_diff`,
-           `bsp_nh_category:mosim_diff`)
-my_summary(x,
-           "sd_id__Intercept",
-           "sd_id__entity",
-           "sd_id__nh_category",
-           "cor_id__Intercept__entity",
-           "cor_id__Intercept__nh_category",
-           "cor_id__entity__nh_category"
-)
