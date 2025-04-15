@@ -1,7 +1,6 @@
 library(tidyverse)
 
 d_mct <- read_csv("data/moral_circle_data_odc_long.csv") %>%
-	filter(drop == "no_drop") %>%
 	mutate(entity = case_when(mct_species == "non-human" ~ -0.5,
 	                            mct_species == "human"     ~ +0.5,
 				    TRUE ~ 0),
@@ -46,7 +45,12 @@ d_questions <- read_csv("data/questions_odc.csv") %>%
 	                        dietary_habit == "vegetarian" ~ 2,
 	                        dietary_habit == "vegan" ~ 3)
 	       ) %>%
-	select(id, exposure_sum, exposure_diff, smart_sum, smart_diff, sentient_sum, sentient_diff, sim_sum, sim_diff, diet)
+	select(id, exposure_sum, exposure_diff, smart_sum, smart_diff, sentient_sum, sentient_diff, sim_sum, sim_diff, diet) 
+
+d_mct <- d_mct %>% mutate(id = as.character(id))
+d_dil <- d_dil %>% mutate(id = as.character(id))
+d_demogs <- d_demogs %>% mutate(id = as.character(id))
+d_questions <- d_questions %>% mutate(id = as.character(id))
 
 # Add demographics and question responses to MCT data
 d_mct <- left_join(d_mct, d_demogs, by="id")
