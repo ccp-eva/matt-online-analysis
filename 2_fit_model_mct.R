@@ -20,6 +20,8 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 
 gp_priors <- prior(exponential(5), class="sdgp")
 
+colSums(is.na(d))
+d <- na.omit(d) 
 
 # Full
 m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
@@ -29,7 +31,7 @@ m <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) 
            (1 + entity + nh_category|id),
          prior=base_priors + indiv_priors + gp_priors,
          data=d, family="cumulative", iter=10000, chains=5, cores=5, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m <- add_criterion(m, "loo", moment_match = TRUE)
+m <- add_criterion(m, "loo")
 write_rds(m, "model_objects/mct_model_full.rds")
 
 # Without age
@@ -40,7 +42,7 @@ m_no_age <- brm(mct_position_numeric ~ gender + mo(diet) + mo(exposure_sum) + mo
                   (1 + entity + nh_category|id),
                 prior=base_priors + indiv_priors,
                 data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m_no_age <- add_criterion(m_no_age, "loo", moment_match = TRUE)
+m_no_age <- add_criterion(m_no_age, "loo")
 write_rds(m_no_age, "model_objects/mct_model_no_age.rds")
 
 # With linear age
@@ -52,7 +54,7 @@ m_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(exposur
                     prior=base_priors + indiv_priors +
                       prior(normal(0, 0.375),  class="b", coef="zage"),
                     data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m_linear_age <- add_criterion(m_linear_age, "loo", moment_match = TRUE)
+m_linear_age <- add_criterion(m_linear_age, "loo")
 write_rds(m_linear_age, "model_objects/mct_model_linear_age.rds")
 
 # Without individual predictors
@@ -62,8 +64,8 @@ m_no_preds <- brm(mct_position_numeric ~ gp(zage) +
                     (0 + nh_category|mct_animal) +
                     (1 + entity + nh_category|id),
                   prior=base_priors + gp_priors,
-                  data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m_no_preds <- add_criterion(m_no_preds, "loo", moment_match = TRUE)
+                  data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.999, max_treedepth = 15), save_pars = save_pars(all = TRUE))
+m_no_preds <- add_criterion(m_no_preds, "loo")
 write_rds(m_no_preds, "model_objects/mct_model_no_preds.rds")
 
 #

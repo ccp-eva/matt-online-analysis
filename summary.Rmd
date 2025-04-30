@@ -21,6 +21,11 @@ m_dil_no_age <- read_rds("model_objects/dil_model_no_age.rds") %>% add_criterion
 m_dil_linear_age <- read_rds("model_objects/dil_model_linear_age.rds") %>% add_criterion("loo", nug=1e-10)
 m_dil_no_preds <- read_rds("model_objects/dil_model_no_preds.rds") %>% add_criterion("loo", nug=1e-10)
 
+m_mct_full_mini <- read_rds("model_objects/mct_model_full_mini.rds") %>% add_criterion("loo", nug=1e-10, moment_match=TRUE)
+m_mct_no_age_mini <- read_rds("model_objects/mct_model_no_age_mini.rds") %>% add_criterion("loo", nug=1e-10)
+m_mct_linear_age_mini <- read_rds("model_objects/mct_model_linear_age_mini.rds") %>% add_criterion("loo", nug=1e-10)
+m_mct_no_preds_mini <- read_rds("model_objects/mct_model_no_preds_mini.rds") %>% add_criterion("loo", nug=1e-10)
+
 m_mct_full <- read_rds("model_objects/mct_model_full.rds") %>% add_criterion("loo", nug=1e-10, moment_match=TRUE)
 m_mct_no_age <- read_rds("model_objects/mct_model_no_age.rds") %>% add_criterion("loo", nug=1e-10)
 m_mct_linear_age <- read_rds("model_objects/mct_model_linear_age.rds") %>% add_criterion("loo", nug=1e-10)
@@ -48,7 +53,13 @@ my_summary <- function(x, ...) {
 loo_compare(m_dil_full, m_dil_no_age, m_dil_linear_age, m_dil_no_preds)
 ```
 
-## Moral Circle task
+## Moral Circle (mini)
+
+```{r}
+loo_compare(m_mct_full_mini, m_mct_no_age_mini, m_mct_linear_age_mini, m_mct_no_preds_mini)
+```
+
+## Moral Circle (full version - all entities)
 
 ```{r}
 loo_compare(m_mct_full, m_mct_no_age, m_mct_linear_age, m_mct_no_preds)
@@ -151,11 +162,60 @@ my_summary(x,
 	   "cor_id__dilemma_category__h_nh_ratio")
 ```
 
-## Moral Circle task
+## Moral Circle task (mini version)
 
 ### Pro-human bias
 
-In this task, PHB corresponds directly to the effect of the `non_human` predictor:
+In this task, PHB corresponds directly to the effect of the `entity` predictor:
+
+```{r}
+x <- as_draws_df(m_mct_full_mini)
+my_summary(x,
+	   b_entity,
+	   `b_gender:entity`,
+	   `bsp_modiet:entity`,
+	   `bsp_moexposure_sum:entity`,
+	   `bsp_mosmart_sum:entity`,
+	   `bsp_mosentient_sum:entity`,
+	   `bsp_mosim_sum:entity`)
+```
+
+We see moderate evidence of PHB (`b_entity`).  The effect is negative meaning humans are less likely to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
+
+### Moral divide
+
+In this task, moral divide corresponds directly to the effect of the `nh_category` predictor:
+
+```{r}
+my_summary(x,
+	   b_nh_category,
+	   `b_gender:nh_category`,
+	   `bsp_modiet:nh_category`,
+	   `bsp_nh_category:moexposure_diff`,
+	   `bsp_nh_category:mosmart_diff`,
+	   `bsp_nh_category:mosentient_diff`,
+	   `bsp_nh_category:mosim_diff`)
+```
+
+Here we find moderate evidence of moral divide, with posterior probability 0.8.  The effect is negative meaning, surprisingly, food animals are more likely to be placed in higher circles than companion animals.  There is weak evidence of an interaction with diet, and strong to very strong evidence of interactions with `exposure_diff`, `sentient_diff`, and `smart_diff`.
+
+### Random effects and their correlation
+
+```{r}
+my_summary(x,
+	   "sd_id__Intercept",
+	   "sd_id__entity",
+	   "sd_id__nh_category",
+	   "cor_id__Intercept__entity",
+	   "cor_id__Intercept__nh_category",
+	   "cor_id__entity__nh_category")
+```
+
+## Moral Circle task (full version - all entities)
+
+### Pro-human bias
+
+In this task, PHB corresponds directly to the effect of the `entity` predictor:
 
 ```{r}
 x <- as_draws_df(m_mct_full)
@@ -548,21 +608,21 @@ results %>%
 ```
 
 
-# Comparing individuals across tasks
+# Comparing individuals across tasks (dil & mini mct)
 
 ```{r}
 
 # Wrangle random effects
-ranefs <- tibble(ranef(m_mct_full)$id[,1,"Intercept"])
+ranefs <- tibble(ranef(m_mct_full_mini)$id[,1,"Intercept"])
 colnames(ranefs) <- "mct_intercept"
-ranefs$id <- names(ranef(m_mct_full)$id[,1,"Intercept"])
-ranefs$mct_prohuman <- ranef(m_mct_full)$id[,1,"entity"]
-ranefs$mct_moraldiv <- ranef(m_mct_full)$id[,1,"nh_category"]
-ranefs$dil_prohuman <- ranef(m_dil_full)$id[,1,"Intercept"]
-ranefs$dil_moraldiv <- ranef(m_dil_full)$id[,1,"dilemma_category"]
+ranefs$id <- names(ranef(m_mct_full_mini)$id[,1,"Intercept"])
+ranefs$mct_prohuman <- ranef(m_mct_full_mini)$id[,1,"entity"]
+ranefs$mct_moraldiv <- ranef(m_mct_full_mini)$id[,1,"nh_category"]
+ranefs$dil_prohuman <- ranef(m_mct_full_mini)$id[,1,"Intercept"]
+ranefs$dil_moraldiv <- ranef(m_mct_full_mini)$id[,1,"dilemma_category"]
 
 # Correlate pro human bias random effects across tasks
-ids <- unique(c(m_mct_full$data$id, m_dil_full$data$id))
+ids <- unique(c(m_mini$data$id, m_dil_full$data$id))
 ids_by_mct_prohuman <- match(ids, ranefs %>% arrange(mct_prohuman) %>% pull(id))
 ids_by_dil_prohuman <- match(ids, ranefs %>% arrange(dil_prohuman) %>% pull(id))
 cor.test(ids_by_mct_prohuman, ids_by_dil_prohuman, method="kendall")
@@ -578,6 +638,10 @@ cor.test(ids_by_mct_moraldiv, ids_by_dil_moraldiv, method="kendall")
 ## MCMC sample pair plots
 
 ```{r}
+pairs(m_mct_full_mini, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
+pairs(m_mct_full_mini, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
+pairs(m_mct_full_mini, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
+
 pairs(m_mct_full, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
 pairs(m_mct_full, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
 pairs(m_mct_full, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
@@ -589,7 +653,7 @@ pairs(m_dil_full, variable=c("bsp_dilemma_category:moexposure_diff", "bsp_dilemm
 ## Posterior sample correlations
 
 ```{r}
-x <- as_draws_df(m_mct_full)
+x <- as_draws_df(m_mini)
 of_interest <- c()
 for(c in colnames(x)) {
 	if(str_starts(c, "b") & !str_detect(c, "Intercept")) {
@@ -622,7 +686,18 @@ pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="sentient_sum
 pp_check(m_dil_full, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
 ```
 
-### Moral circle task
+### Moral circle task (mini)
+
+```{r}
+pp_check(m_mct_full_mini, ndraws=50)
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="entity")
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="nh_category")
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
+pp_check(m_mct_full_mini, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
+```
+
+### Moral circle task (full version - all entities)
 
 ```{r}
 pp_check(m_mct_full, ndraws=50)

@@ -50,7 +50,7 @@ m_linear_age <- brm(choice ~ zage + gender + mo(diet) + mo(exposure_sum) + mo(sm
 	  prior=base_priors + indiv_priors +
 	        prior(normal(0, 0.375),  class="b", coef="zage"),
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.85), save_pars = save_pars(all = TRUE))
-m_linear_age <- add_criterion(m_linear_age, "loo", moment_match = TRUE)
+m_linear_age <- add_criterion(m_linear_age, "loo")
 write_rds(m_linear_age, "model_objects/dil_model_linear_age.rds")
 
 # Without individual predictors
@@ -61,8 +61,8 @@ m_no_preds <- brm(choice ~ gp(zage) +
                           (1 + dilemma_category*h_nh_ratio|id),
 	  prior=base_priors +
 	        prior(exponential(5), class="sdgp"),
-	  data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.95), save_pars = save_pars(all = TRUE))
-m_no_preds <- add_criterion(m_no_preds, "loo", moment_match = TRUE)
+	  data=d, family="cumulative", iter=8000, chains=4, cores=4, control=list(adapt_delta=0.999, max_treedepth = 15), save_pars = save_pars(all = TRUE))
+m_no_preds <- add_criterion(m_no_preds, "loo")
 write_rds(m_no_preds, "model_objects/dil_model_no_preds.rds")
 
 #
