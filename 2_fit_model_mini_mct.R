@@ -8,7 +8,7 @@ dir.create("model_objects", showWarnings=FALSE)
 
 base_priors <- prior(normal(0, 1.5),  class="b", coef="entity") +
 	       prior(normal(0, 1.5),  class="b", coef="nh_category") +
-	       prior(exponential(1.5), class="sd")
+	       prior(exponential(5), class="sd")
 
 indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="modiet") +
@@ -54,7 +54,7 @@ m_mini_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(ex
                            nh_category + zage:nh_category + gender:nh_category +  mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
                            (1+entity + nh_category|id),
                          prior=base_priors + indiv_priors +
-                           prior(normal(0, 1.5),  class="b", coef="zage"),
+                           prior(normal(0, 0.375),  class="b", coef="zage"),
                          data=d_mini, family="cumulative", iter=10000,  
                          chains=5, cores=5,  control = list(adapt_delta = 0.95), 
                          save_pars = save_pars(all = TRUE))
