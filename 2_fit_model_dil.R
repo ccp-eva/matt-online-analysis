@@ -18,14 +18,15 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 1.5),  class="b", coef="mosim_sum")
 
+gp_priors <- prior(exponential(5), class="sdgp")
+
 # Full model
 m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
 		   dilemma_category + gp(zage, by=dilemma_category) + gender:dilemma_category + mo(diet):dilemma_category + mo(exposure_diff):dilemma_category + mo(smart_diff):dilemma_category + mo(sentient_diff):dilemma_category + mo(sim_diff):dilemma_category +
 		   h_nh_ratio + gp(zage, by=h_nh_ratio) + gender:h_nh_ratio + mo(diet):h_nh_ratio + mo(exposure_sum):h_nh_ratio + mo(smart_sum):h_nh_ratio + mo(sentient_sum):h_nh_ratio + mo(sim_sum):h_nh_ratio +
 		   dilemma_category:h_nh_ratio +
 		   (1 + dilemma_category*h_nh_ratio | id),
-	  prior=base_priors + indiv_priors +
-	        prior(exponential(5), class="sdgp"),
+	  prior=base_priors + indiv_priors + gp_priors,
 	  data=d, family="cumulative", iter=3000, chains=4, cores=4, control=list(adapt_delta=0.999, max_treedepth = 12), save_pars = save_pars(all = TRUE))
 m <- add_criterion(m, "loo", moment_match = TRUE)
 write_rds(m, "model_objects/dil_model_full.rds")

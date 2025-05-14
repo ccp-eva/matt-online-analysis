@@ -8,7 +8,7 @@ dir.create("model_objects", showWarnings=FALSE)
 
 base_priors <- prior(normal(0, 1.5),  class="b", coef="entity") +
 	       prior(normal(0, 1.5),  class="b", coef="nh_category") +
-	       prior(exponential(1.5), class="sd")
+	       prior(exponential(5), class="sd")
 
 indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="modiet") +
