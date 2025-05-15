@@ -18,7 +18,10 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="mosim_sum") +
 	        prior(normal(0, 0.75),  class="b")	# Interactions
 
-gp_priors <- prior(exponential(5), class="sdgp")
+gp_priors <- prior(exponential(10), class="sdgp") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzage") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzageentity") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzagenh_category")
 
 colSums(is.na(d))
 d <- na.omit(d) 

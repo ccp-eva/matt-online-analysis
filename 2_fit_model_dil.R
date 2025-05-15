@@ -18,7 +18,10 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="mosentient_sum") +
 	        prior(normal(0, 1.5),  class="b", coef="mosim_sum")
 
-gp_priors <- prior(exponential(5), class="sdgp")
+gp_priors <- prior(exponential(10), class="sdgp") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzage") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzagedilemma_category") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzageh_nh_ratio")
 
 # Full model
 m <- brm(choice ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) +
