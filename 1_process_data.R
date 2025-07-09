@@ -10,7 +10,7 @@ d_demogs <- d_demogs_full %>%
   mutate(gender = case_when(gender == "male" ~ -0.5,
 				  gender == "female" ~ +0.5,
 				  TRUE ~ 0)) %>%
-  select(id, age, age_group, gender, culture)
+  select(id, age, age_group, gender, culture, origin, duration)
 # OPEN RESPONSES
 d_open_resp <- d_demogs_full %>%
   select(id, age, age_group, gender, culture, meaning, 
@@ -82,14 +82,14 @@ d_questions_full <- read_csv("data/questions.csv") %>%
          sim_diff = similarity_cow - similarity_cat) %>%
   select(id, thoughts, thoughts_comp, feelings, feelings_comp, difference, 
          exposure_sum, exposure_diff, smart_sum, smart_diff, 
-         sentient_sum, sentient_diff, sim_sum, sim_diff, dietary_habit)
+         sentient_sum, sentient_diff, sim_sum, sim_diff, dietary_habit, ownership)
 # ANALYSIS
 d_questions <- d_questions_full %>% 
   mutate(diet = case_when(dietary_habit == "omnivore" ~ 1,
                           dietary_habit == "vegetarian" ~ 2,
                           dietary_habit == "vegan" ~ 3)) %>% 
   select(id, exposure_sum, exposure_diff, smart_sum, smart_diff, 
-         sentient_sum, sentient_diff, sim_sum, sim_diff, diet)
+         sentient_sum, sentient_diff, sim_sum, sim_diff, diet, ownership)
 # INTERVIEW QUESTIONS
 d_interview_questions <- d_questions_full %>% 
   select(id, thoughts, thoughts_comp, feelings, feelings_comp, difference)
