@@ -13,6 +13,7 @@ urlcolor: blue
 library(tidyverse)
 library(brms)
 library(matrixStats)
+library(marginaleffects)
 library(knitr)
 options(width=120, digits=2)
 
@@ -42,14 +43,16 @@ my_summary <- function(x, ...) {
 		pivot_longer(cols=everything(), names_to="effect", values_to="b") %>%
 		group_by(effect) %>%
 		summarise(posterior_mean = mean(b),
-			  hpd_lower = quantile(b, p=0.025),
-			  hpd_upper= quantile(b, p=0.975),
+			  ci_lower = quantile(b, p=0.025),
+			  ci_upper= quantile(b, p=0.975),
 			  dircert = mean(sign(b) == sign(mean(b)))) %>%
 		kable() %>%
 		return
 }
 
-##### investigate pareto k values ##### move out once done
+##### investigate pareto k values
+##### move out once done
+
 library(loo)
 loo_output <- m_mct_full_mini$criteria$loo
 print(loo_output)
@@ -78,7 +81,6 @@ prop.table(table(pareto_summary$category))
 ## Dilemma task
 
 ```{r}
-# kfold comparison - load k-fold objects
 k_fold_m_dil_full <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_full_new.rds")
 k_fold_m_dil_no_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_no_age.rds")
 k_fold_m_dil_linear_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_linear_age.rds")
@@ -123,11 +125,6 @@ demogs <- m_dil_full$data %>%
 	       exposure_diff, smart_diff, sentient_diff, sim_diff) %>%
 	unique()
 
-#Modes <- function(x) {
-#  ux <- unique(x)
-#  tab <- tabulate(match(x, ux))
-#  ux[tab == max(tab)]
-#}
 nd <- expand_grid(h_nh_ratio=0,
 		  zage=0, gender=c(-0.5, 0.5), dilemma_category=c(-0.5, 0.5),
 	     diet = 1,
@@ -139,6 +136,7 @@ nd <- expand_grid(h_nh_ratio=0,
 	     smart_diff = median(demogs$smart_diff),
 	     sentient_diff = median(demogs$sentient_diff),
 	     sim_diff = median(demogs$sim_diff))
+
 preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
 ```
 
@@ -154,6 +152,14 @@ my_summary(x,
 	       bsp_mosmart_sum,
 	       bsp_mosentient_sum,
 	       bsp_mosim_sum)
+```
+
+Breaking up the diet effect into the ominvore to vegetarian and vegetarian to vegan steps:
+
+```{r}
+step_1 <- x$`simo_modiet1[1]`
+step_2 <- x$`simo_modiet1[2]`
+mean(step_2 > step_1)
 ```
 
 ADJUST mo variable estimate to reflect the total effect
@@ -380,36 +386,25 @@ scaled_ages <- scale(unique_ages)
 age_center <- attr(scaled_ages, "scaled:center")
 age_scale <- attr(scaled_ages, "scaled:scale")
 
-table1 <- tibble(index = integer(),
-		 `Age window` = character(),
-		 `Non-human type` = character(),
-		 `Ratio` = character(),
-		 `Save non-humans` = numeric(),
-		 `Can't decide` = numeric(),
-		 `Save humans` = numeric(),
-)
-
-table2 <- tibble(index = integer(),
-		 `Age window` = character(),
-		 `Post. prob. save 1 humans > 1 nonhuman` = numeric(),
-		 `Post. prob. 100 companion > 100 food` = numeric(),
-		 `Post. prob. 10 companion > 10 food` = numeric(),
-		 `Post. prob. 1 companion > 1 food` = numeric()
-)
-
 # Iterate over age windows
 window_lbs <- c(5,  10, 15, 20, 30, 40, 50, 70)
 window_ubs <- c(9,  14, 19, 29, 39, 49, 69, 89)
 stopifnot(length(window_lbs) == length(window_ubs))
 N_windows <- length(window_lbs)
-for(i in 1:N_windows) {
-	draw_ids <- sample(1:nrow(as_draws_df(m_dil_full)), size=1000)
 
+huge_table <- tibble(dilemma_category=numeric(), h_nh_ratio=numeric(),
+		     age_window=character(), zage=numeric(), diet=integer(), gender=numeric(),
+		     exposure_sum=integer(), smart_sum=integer(), sentient_sum=integer(), sim_sum=integer(),
+		     exposure_diff=integer(), smart_diff=integer(), sentient_diff=integer(), sim_diff=integer())
+
+for(i in 1:N_windows) {
 	ages <- seq(window_lbs[i], window_ubs[i], 1)
 	zages <- (ages - age_center) / age_scale
 
 	nd <- expand_grid(dilemma_category=unique(m_dil_full$data$dilemma_category),
-	                  h_nh_ratio=unique(m_dil_full$data$h_nh_ratio))
+	                  h_nh_ratio=unique(m_dil_full$data$h_nh_ratio),
+	                  zage = zages)
+	nd$age_window <- paste(window_lbs[i], " - ", window_ubs[i], sep="")
 	nd$diet <- 1
 	nd$gender <- 0
 
@@ -424,84 +419,139 @@ for(i in 1:N_windows) {
 		nd[[v]] <- round(median(age_demogs[[v]]))
 	}
 
-	nd$zage <- zages[1]
-	nd_window <- nd
-	for(j in 2:length(zages)) {
-		nd$zage <- zages[j]
-		nd_window <- add_row(nd_window, nd)
-	}
-
-	preds <- posterior_epred(m_dil_full, newdata=nd, transform=TRUE, re_formula=NA, draw_ids=draw_ids)
-	nd$`Save non-humans` <- colMeans(preds[,,1])
-	nd$`Can't decide` <- colMeans(preds[,,2])
-	nd$`Save humans` <- colMeans(preds[,,3])
-
-	table1 <- add_row(table1, nd %>% 
-		mutate(index = i,
-		       `Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion"),
-		       Ratio = case_when(h_nh_ratio == -2 ~ "100:1",
-		                           h_nh_ratio == -1 ~ "10:1",
-		                           h_nh_ratio == -0.333333 ~ "2:1",
-		                           h_nh_ratio == 0  ~ "1:1",
-		                           h_nh_ratio == 0.333333 ~ "1:2",
-		                           h_nh_ratio == 1 ~ "1:10",
-		                           h_nh_ratio == 2 ~ "1:100"),
-			Ratio = factor(Ratio, c("100:1", "10:1", "2:1", "1:1", "1:2", "1:10", "1:100")),
-		       `Age window` = paste(window_lbs[i], "-", window_ubs[i])) %>%
-		select(index, `Age window`, `Non-human type`, Ratio, `Save non-humans`, `Can't decide`, `Save humans`)
-	)
-
-	# Calculate posterior probability that saving one human is more
-	# likey than saving one non-human
-	nd <- nd %>%
-		select(-`Save non-humans`, -`Can't decide`, -`Save humans`) %>%
-		mutate(dilemma_category = 0) %>%
-		filter(h_nh_ratio == 0) %>%
-		unique()
-	mid_preds <- posterior_epred(m_dil_full, newdata=nd, transform=TRUE, re_formula=NA, draw_ids=draw_ids)
-
-	# Calculate posterior probability that coefficient of category is positive in the 100:1 case
-	nd <- tibble(zage = zages, gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0.5)
-	for(v in varnames) {
-		nd[[v]] <- round(median(age_demogs[[v]]))
-	}
-	nd$dilemma_category <- 0.5
-	companion_preds_100 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
-	nd$dilemma_category <- -0.5
-	food_preds_100 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
-
-	nd$h_nh_ratio <- -1
-	nd$dilemma_category <- 0.5
-	companion_preds_10 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
-	nd$dilemma_category <- -0.5
-	food_preds_10 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
-
-	nd$h_nh_ratio <- 0
-	nd$dilemma_category <- 0.5
-	companion_preds_1 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
-	nd$dilemma_category <- -0.5
-	food_preds_1 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
-
-	table2 <- add_row(table2, index = i, `Age window` = paste(window_lbs[i], "-", window_ubs[i]),
-			  `Post. prob. save 1 humans > 1 nonhuman` = mean(mid_preds[,,3] > mid_preds[,,1]),
-		 	  `Post. prob. 100 companion > 100 food` = mean(companion_preds_100 - food_preds_100 < 0),
-		 	  `Post. prob. 10 companion > 10 food` = mean(companion_preds_10 - food_preds_10 < 0),
-		 	  `Post. prob. 1 companion > 1 food` = mean(companion_preds_1 - food_preds_1 < 0))
-
+	huge_table <- add_row(huge_table, nd)
 }
+
+preds <- avg_predictions(m_dil_full, newdata=huge_table, re_formula=NA, by=c("age_window", "dilemma_category", "h_nh_ratio"))
+```
+
+### Posterior mean probabilities of the three actions
+
+```{r}
+preds %>%
+	as_tibble() %>%
+	mutate(`Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion"),
+	       Ratio = case_when(h_nh_ratio == -2 ~ "100:1",
+	                         h_nh_ratio == -1 ~ "10:1",
+	                         h_nh_ratio == -0.333333 ~ "2:1",
+	                         h_nh_ratio == 0  ~ "1:1",
+	                         h_nh_ratio == 0.333333 ~ "1:2",
+	                         h_nh_ratio == 1 ~ "1:10",
+	                         h_nh_ratio == 2 ~ "1:100"),
+		Response = case_when(group == 1 ~ "Save non-humans",
+				     group == 2 ~ "Can't decide",
+				     group == 3 ~ "Save humans"),
+		Ratio = factor(Ratio, c("100:1", "10:1", "2:1", "1:1", "1:2", "1:10", "1:100"), ordered=TRUE),
+		`Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)
+		) %>%
+	select(`Age window`, `Non-human type`, Ratio, Response, estimate) %>%
+	pivot_wider(id_cols=c("Age window", "Non-human type", Ratio), names_from=Response, values_from=estimate) %>%
+	arrange(`Age window`, Ratio, `Non-human type`) %>%
+	kable()
+```
+
+### Certainty that certain actions are most probable in certain dilemmas
+
+```{r}
+draws <- get_draws(preds)
+
+sub_table1 <- draws %>%
+	filter(h_nh_ratio == 0) %>%
+	pivot_wider(id_cols = c("drawid", "age_window", "dilemma_category"),
+		    names_from = group, values_from=draw) %>%
+	mutate(most_likely_save_humans =`3` > `1`) %>%
+	group_by(age_window) %>%
+	summarise(most_likely_save_humans = mean(most_likely_save_humans))
+
+sub_table2 <- draws %>%
+	filter(h_nh_ratio == -2) %>%
+	pivot_wider(id_cols = c("drawid", "age_window", "dilemma_category"),
+		    names_from = group, values_from=draw) %>%
+	mutate(`Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion")) %>%
+	select(-dilemma_category, -`2`, -`3`) %>%
+	pivot_wider(id_cols= c("drawid", "age_window"), names_from=`Non-human type`, values_from=`1`) %>%
+	mutate(most_likely_save_100_companions = Companion > Food) %>%
+	group_by(age_window) %>%
+	summarise(most_likely_save_100_companions = mean(most_likely_save_100_companions))
+
+sub_table3 <- draws %>%
+	filter(h_nh_ratio == -1) %>%
+	pivot_wider(id_cols = c("drawid", "age_window", "dilemma_category"),
+		    names_from = group, values_from=draw) %>%
+	mutate(`Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion")) %>%
+	select(-dilemma_category, -`2`, -`3`) %>%
+	pivot_wider(id_cols= c("drawid", "age_window"), names_from=`Non-human type`, values_from=`1`) %>%
+	mutate(most_likely_save_10_companions = Companion > Food) %>%
+	group_by(age_window) %>%
+	summarise(most_likely_save_10_companions = mean(most_likely_save_10_companions))
+
+sub_table4 <- draws %>%
+	filter(h_nh_ratio == -0.333333) %>%
+	pivot_wider(id_cols = c("drawid", "age_window", "dilemma_category"),
+		    names_from = group, values_from=draw) %>%
+	mutate(`Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion")) %>%
+	select(-dilemma_category, -`2`, -`3`) %>%
+	pivot_wider(id_cols= c("drawid", "age_window"), names_from=`Non-human type`, values_from=`1`) %>%
+	mutate(most_likely_save_2_companions = Companion > Food) %>%
+	group_by(age_window) %>%
+	summarise(most_likely_save_2_companions = mean(most_likely_save_2_companions))
+
+sub_table5 <- draws %>%
+	filter(h_nh_ratio == 0) %>%
+	pivot_wider(id_cols = c("drawid", "age_window", "dilemma_category"),
+		    names_from = group, values_from=draw) %>%
+	mutate(`Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion")) %>%
+	select(-dilemma_category, -`2`, -`3`) %>%
+	pivot_wider(id_cols= c("drawid", "age_window"), names_from=`Non-human type`, values_from=`1`) %>%
+	mutate(most_likely_save_1_companions = Companion > Food) %>%
+	group_by(age_window) %>%
+	summarise(most_likely_save_1_companions = mean(most_likely_save_1_companions))
+
+sub_table1 %>%
+	left_join(sub_table2) %>%
+	left_join(sub_table3) %>%
+	left_join(sub_table4) %>%
+	left_join(sub_table5) %>%
+	mutate(age_window = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+	rename(`Age window` = age_window,
+	       `Most likely to save 1 human over 1 averae non-human` = most_likely_save_humans,
+	       `Most likely to save 100 companions over 1 human` = most_likely_save_100_companions,
+	       `Most likely to save 100 companions over 1 human` = most_likely_save_100_companions,
+	       `Most likely to save 10 companions over 1 human` = most_likely_save_10_companions,
+	       `Most likely to save 2 companions over 1 human` = most_likely_save_2_companions,
+	       `Most likely to save 1 companions over 1 human` = most_likely_save_1_companions) %>%
+	arrange(`Age window`) %>%
+	kable()
+```
+
+### Investigating gender effects
+
+```{r}
+nd <- expand_grid(dilemma_category=unique(m_dil_full$data$dilemma_category),
+	          h_nh_ratio=0, zage=0, diet=1,
+		  gender=c(-0.5, 0.5))
+
+varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
+	      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
+demogs <- m_dil_full$data %>%
+	select(all_of(c("id", varnames))) %>%
+	unique()
+for(v in varnames) {
+	nd[[v]] <- round(median(age_demogs[[v]]))
+}
+
+avg_predictions(m_dil_full, newdata=nd, by=c("gender", "dilemma_category"), re_formula=NA) %>%
+	as_tibble() %>%
+	mutate(Response = case_when(group == 1 ~ "Save non-humans",
+	                            group == 2 ~ "Can't decide",
+	                            group == 3 ~ "Save humans"),
+	       Gender = if_else(gender == -0.5, "male", "female"),
+	       Dilemma = if_else(dilemma_category == -0.5, "food", "companion")) %>%
+	select(Gender, Dilemma, Response, estimate, conf.low, conf.high) %>%
+	arrange(Gender, Dilemma, Response)
 ```
 
 ```{r}
-table1 %>%
-	arrange(index, Ratio) %>%
-	select(-index) %>%
-	kable()
-
-table2 %>%
-	arrange(index) %>%
-	select(-index) %>%
-	kable()
-
 ################################
 # CHANGE POINT CODE BEGINS HERE!
 ################################
@@ -533,21 +583,25 @@ for(v in varnames) {
 preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
 #, ndraws=5000)
 
-# Compute posterior means and 95% HPD intervals for each column, and convert
+# Compute posterior means and 95% CI intervals for each column, and convert
 # age from it's scaled form back to years.  We are constantly using the 3
 # index for the final dimension of preds to get the probability of saving
 # humans specifically - you could change this to 1 or 2 to redo things for
 # saving non-humans or being unsure
 nd$pmean <- colMeans(preds[,,3])
-nd$hpd_lo <- colQuantiles(preds[,,3], probs=0.025)
-nd$hpd_hi <- colQuantiles(preds[,,3], probs=0.975)
+nd$ci_lo <- colQuantiles(preds[,,3], probs=0.025)
+nd$ci_hi <- colQuantiles(preds[,,3], probs=0.975)
 nd$age <- nd$zage*age_scale + age_center
+
+nd %>%
+	select(age, pmean) %>%
+	kable()
 
 # Plot the curve
 ggplot(nd) +
 	geom_line(aes(x=age, y=pmean)) +
 	geom_point(aes(x=age, y=pmean)) +
-	geom_ribbon(aes(x=age, ymin=hpd_lo, ymax=hpd_hi), alpha=0.25) +
+	geom_ribbon(aes(x=age, ymin=ci_lo, ymax=ci_hi), alpha=0.25) +
   theme_classic() +
   xlab("Age") + ylab("Save 1 Human > 100 Nonhumans") +
   theme(axis.text = element_text(size=15),
@@ -590,7 +644,7 @@ quantile(biggest_steps, probs = c(0.025, 0.975))
 
 ## Moral circle task
 
-### At mean age, modal individual predictors
+### At mean age, median individual predictors
 
 ```{r}
 nd_skel <- m_mct_full_mini$data %>%
@@ -599,7 +653,7 @@ nd_skel <- m_mct_full_mini$data %>%
 
 varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
 		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
-demogs <- m_dil_full$data %>%
+demogs <- m_mct_full_mini$data %>%
 	select(all_of(c("id", "diet", varnames))) %>%
 	unique()
 
@@ -616,62 +670,33 @@ nd$smart_diff <- round(median((demogs$smart_diff)[1]))
 nd$sentient_diff <- round(median((demogs$sentient_diff)))
 nd$sim_diff <- round(median((demogs$sim_diff)))
 
-preds <- posterior_epred(m_mct_full_mini, newdata=nd,
-		 re_formula =~(0 + nh_category))
-
-nd %>%
-  select(nh_category) %>%
-  mutate(category_new = case_when(
-    nh_category == -0.5 ~ "food",
-    nh_category == +0.5 ~ "companion",
-    nh_category == 0.0 ~ "human",
-    TRUE ~ "0"  # Convert numeric 0 to character "0"
-  ),
-  c1 = colMeans(preds[,,1]),
-  c2 = colMeans(preds[,,2]),
-  c3 = colMeans(preds[,,3])) %>%
-  mutate(category_new = str_to_title(category_new)) %>%
-  rename(Animal = category_new,
-         `Outer circle` = c1,
-         `Middle circle` = c2,
-         `Inner circle` = c3) %>%
-  arrange(`Outer circle`) %>%
-  kable(digits = 2)
+avg_predictions(m_mct_full_mini, newdata=nd, by=c("entity", "nh_category"), re_formula=NA) %>%
+	mutate(group = case_when(group == 1 ~ "Outer circle",
+	                         group == 2 ~ "Middle circle",
+	                         group == 3 ~ "Inner circle"),
+	       animal = case_when(nh_category == 0 ~ "Human",
+				  nh_category == -0.5 ~ "Cow",
+				  nh_category == 0.5 ~ "Cat")) %>%
+	select(-conf.low, -conf.high, -df, -nh_category, -entity) %>%
+	pivot_wider(id_cols="animal",
+		    names_from = group, values_from=estimate) %>%
+	arrange(animal) %>%
+	kable()
 ```
 
 ### At mean age, modal individual predictors, food/companion contrast
 
+Contrasts in probability for choosing each of the 3 circles when changing from food to companion animal:
+
 ```{r}
-nd_food <- filter(nd, nh_category == -0.5)
-nd_comp <- filter(nd, nh_category == +0.5)
+avg_comparisons(m_mct_full_mini, newdata=filter(nd, nh_category < 0), variables="nh_category", re_formula=NA) %>%
+	as_tibble() %>%
+	mutate(Circle = case_when(group == 1 ~ "Outer circle",
+	                         group == 2 ~ "Middle circle",
+	                         group == 3 ~ "Inner circle")) %>%
+	select(Circle, estimate, conf.low, conf.high) %>%
+	kable()
 
-food_preds <- posterior_epred(m_mct_full_mini, newdata=nd_food, re_formula =~(0 + nh_category))
-comp_preds <- posterior_epred(m_mct_full_mini, newdata=nd_comp, re_formula =~(0 + nh_category))
-
-foo <- comp_preds[,1,3]
-bar <- food_preds[,1,3]
-
-foo <-comp_preds[,1,2]
-bar <- food_preds[,1,2]
-
-foo <- comp_preds[,1,1]
-bar <- food_preds[,1,1]
-
-
-contrast <- comp_preds - food_preds
-#####
-#nd_food <- filter(nd, nh_category == -0.5)
-#nd_comp <- filter(nd, nh_category == +0.5)
-#food_preds <- posterior_epred(m_mct_full, newdata=nd_food, re_formula =~(0 + nh_category | mct_animal))
-#comp_preds <- posterior_epred(m_mct_full, newdata=nd_comp, re_formula =~(0 + nh_category | mct_animal))
-#foo <- 0.25*(comp_preds[,1,3] + comp_preds[,2,3] + comp_preds[,3,3] + comp_preds[,4,3])
-#bar <- 0.25*(food_preds[,1,3] + food_preds[,2,3] + food_preds[,3,3] + food_preds[,4,3])
-#foo <- 0.25*(comp_preds[,1,2] + comp_preds[,2,2] + comp_preds[,3,2] + comp_preds[,4,2])
-#bar <- 0.25*(food_preds[,1,2] + food_preds[,2,2] + food_preds[,3,2] + food_preds[,4,2])
-#foo <- 0.25*(comp_preds[,1,1] + comp_preds[,2,1] + comp_preds[,3,1] + comp_preds[,4,1])
-#bar <- 0.25*(food_preds[,1,1] + food_preds[,2,1] + food_preds[,3,1] + food_preds[,4,1])
-#contrast <- comp_preds - food_preds
-####
 ```
 
 ### Showing developmental shifts
@@ -685,62 +710,103 @@ N_windows <- length(window_lbs)
 results <- tibble(window=character(), animal=character(),
 		c1=numeric(), c2=numeric(), c3=numeric())
 
-for(i in 1:N_windows) {
-	draw_ids <- sample(1:nrow(as_draws_df(m_mct_full_mini)), size=1000)
+huge_table <- tibble(entity=numeric(), nh_category=numeric(),
+		     age_window=character(), zage=numeric(), diet=integer(), gender=numeric(),
+		     exposure_sum=integer(), smart_sum=integer(), sentient_sum=integer(), sim_sum=integer(),
+		     exposure_diff=integer(), smart_diff=integer(), sentient_diff=integer(), sim_diff=integer())
 
+for(i in 1:N_windows) {
 	ages <- seq(window_lbs[i], window_ubs[i], 1)
 	zages <- (ages - age_center) / age_scale
 
+	nd <- expand_grid(entity=c(-0.5, 0.5), nh_category=c(-0.5, 0, 0.5), zage = zages) %>%
+		filter((entity == 0.5 & nh_category == 0) | (entity == -0.5 & nh_category != 0))
+
+	nd$age_window <- paste(window_lbs[i], " - ", window_ubs[i], sep="")
+	nd$diet <- 1
+	nd$gender <- 0
+
+	varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
+		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
 	age_demogs <- m_mct_full_mini$data %>%
 		filter(zage >= zages[1],
 		       zage <  zages[length(zages)]) %>%
-		select(all_of(c("id", "diet", varnames))) %>%
+		select(all_of(c("id", varnames))) %>%
 		unique()
+	for(v in varnames) {
+		nd[[v]] <- round(median(age_demogs[[v]]))
+	}
 
-	nd_demogs <- expand_grid(
-		zage = zages,
-		diet = 1,
-		exposure_sum = round(median((age_demogs$exposure_sum))),
-		smart_sum = round(median((age_demogs$smart_sum))),
-		sentient_sum = round(median((age_demogs$sentient_sum))),
-		sim_sum = round(median((age_demogs$sim_sum))),
-		exposure_diff = round(median((age_demogs$exposure_diff))),
-		smart_diff = round(median((age_demogs$smart_diff))),
-		sentient_diff = round(median((age_demogs$sentient_diff))),
-		sim_diff = round(median((age_demogs$sim_diff)))
-	)
-	nd_demogs$gender <- 0
-
-	nd <- crossing(nd_skel, nd_demogs)
-
-	preds <- posterior_epred(m_mct_full_mini, newdata=nd,
-			 re_formula=~(0 + nh_category))
-
-	# Create a mapping from numeric values to animal names
-animal_mapping <- c("0" = "human", "0.5" = "cat", "-0.5" = "cow")
-
-res_win <- tibble(animal=character(), c1=numeric(), c2=numeric(), c3=numeric())
-for(animal in unique(nd_skel$nh_category)) {
-    indices <- which(nd$nh_category == animal)
-    # Use the mapping to convert numeric values to animal names
-    animal_name <- animal_mapping[as.character(animal)]
-    res_win <- add_row(res_win, 
-                       animal=animal_name,  # Use the mapped animal name
-                       c1 = mean(preds[,indices, 1]),
-                       c2 = mean(preds[,indices, 2]),
-                       c3 = mean(preds[,indices, 3]))
+	huge_table <- add_row(huge_table, nd)
 }
-	res_win$window <- paste(min(ages), max(ages), sep=" - ")
-	results <- add_row(results, arrange(res_win, animal))
-}
+```
 
-results %>%
-	rename(`Age window` = window,
-	       Animal = animal,
-	       `Outer circle` = c1,
-	       `Middle circle` = c2,
-	       `Inner circle` = c3) %>%
-	kable(digits = 2)
+#### Circle choice probabilities
+
+```{r}
+preds <- avg_predictions(m_mct_full_mini, newdata=huge_table, re_formula=NA, by=c("age_window", "entity", "nh_category"))
+
+preds %>%
+	mutate(group = case_when(group == 1 ~ "Outer circle",
+	                         group == 2 ~ "Middle circle",
+	                         group == 3 ~ "Inner circle"),
+	       animal = case_when(nh_category == 0 ~ "Human",
+				  nh_category == -0.5 ~ "Cow",
+				  nh_category == 0.5 ~ "Cat"),
+	       `Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+	select(-conf.low, -conf.high, -df, -nh_category, -entity) %>%
+	pivot_wider(id_cols=c(`Age window`, "animal"),
+		    names_from = group, values_from=estimate) %>%
+	arrange(`Age window`, animal) %>%
+	kable()
+```
+
+#### Contrasty thing 1
+
+Looking at differences in linear predictor value between humans, food animals and companion animals, looking for changes across age:
+
+```{r}
+preds <- avg_predictions(m_mct_full_mini, newdata=huge_table, re_formula=NA, by=c("age_window", "entity", "nh_category"), type="link")
+draws <- get_draws(preds) %>%
+	mutate(animal = case_when(nh_category == 0 ~ "Human",
+				  nh_category == -0.5 ~ "Cow",
+				  nh_category == 0.5 ~ "Cat"))
+draws %>%
+	select(drawid, draw, age_window, animal, estimate) %>%
+	pivot_wider(id_cols=c("drawid", "age_window"),
+		    names_from="animal", values_from="draw") %>%
+	mutate(HumansSubtractFood = Human - Cow,
+	       HumansSubtractCompanion = Human - Cat,
+	       CompanionSubtractFood = Cat - Cow,
+	       `Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+	pivot_longer(cols=c("HumansSubtractFood", "HumansSubtractCompanion",
+			    "CompanionSubtractFood"),
+		     names_to="Contrast", values_to="x") %>%
+	group_by(`Age window`, Contrast) %>%
+	summarise(`Posterior mean` = mean(x),
+		  `95% CI lower bound` = quantile(x, p=0.025),
+		  `95% CI upper bound` = quantile(x, p=0.975)) %>%
+	arrange(`Age window`, Contrast) %>%
+	kable()
+```
+
+#### Contrasty thing 2
+
+Still working with linear predictors, looking at posterior probability that humans have a higher value than the average of food and companion animals, and that companion animals have a higher value than food animals, looking for changes over age:
+
+```{r}
+draws %>%
+	select(drawid, draw, age_window, animal, estimate) %>%
+	pivot_wider(id_cols=c("drawid", "age_window"),
+		    names_from="animal", values_from="draw") %>%
+	mutate(HumansGreaterNon = Human > 0.5*(Cow + Cat),
+	       CompanionGreaterFood = Cat > Cow) %>%
+	group_by(age_window) %>%
+	summarise(HumansGreaterNon = mean(HumansGreaterNon),
+	          CompanionGreaterFood = mean(CompanionGreaterFood)) %>%
+	mutate(`Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+	arrange(`Age window`) %>%
+	kable()
 ```
 
 
@@ -754,6 +820,7 @@ colnames(ranefs) <- "mct_intercept"
 ranefs$id <- names(ranef(m_mct_full_mini)$id[,1,"Intercept"])
 ranefs$mct_prohuman <- ranef(m_mct_full_mini)$id[,1,"entity"]
 ranefs$mct_moraldiv <- ranef(m_mct_full_mini)$id[,1,"nh_category"]
+
 ranefs$dil_prohuman <- ranef(m_dil_full)$id[,1,"Intercept"]
 ranefs$dil_moraldiv <- ranef(m_dil_full)$id[,1,"dilemma_category"]
 
