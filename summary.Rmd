@@ -16,15 +16,25 @@ library(matrixStats)
 library(knitr)
 options(width=120, digits=2)
 
-m_dil_full <- read_rds("model_objects/dil_model_full.rds") %>% add_criterion("loo", nug=1e-10, moment_match=TRUE)
-m_dil_no_age <- read_rds("model_objects/dil_model_no_age.rds") %>% add_criterion("loo", nug=1e-10)
-m_dil_linear_age <- read_rds("model_objects/dil_model_linear_age.rds") %>% add_criterion("loo", nug=1e-10)
-m_dil_no_preds <- read_rds("model_objects/dil_model_no_preds.rds") %>% add_criterion("loo", nug=1e-10)
+m_dil_full <- read_rds("model_objects/dil_model_full.rds") 
+m_dil_no_age <- read_rds("model_objects/dil_model_no_age.rds") 
+m_dil_linear_age <- read_rds("model_objects/dil_model_linear_age.rds") 
+m_dil_no_preds <- read_rds("model_objects/dil_model_no_preds.rds") 
 
-m_mct_full <- read_rds("model_objects/mct_model_full.rds") %>% add_criterion("loo", nug=1e-10, moment_match=TRUE)
-m_mct_no_age <- read_rds("model_objects/mct_model_no_age.rds") %>% add_criterion("loo", nug=1e-10)
-m_mct_linear_age <- read_rds("model_objects/mct_model_linear_age.rds") %>% add_criterion("loo", nug=1e-10)
-m_mct_no_preds <- read_rds("model_objects/mct_model_no_preds.rds") %>% add_criterion("loo", nug=1e-10)
+m_mct_full_mini <- read_rds("model_objects/mct_model_full_mini.rds") 
+m_mct_no_age_mini <- read_rds("model_objects/mct_model_no_age_mini.rds") 
+m_mct_linear_age_mini <- read_rds("model_objects/mct_model_linear_age_mini.rds") 
+m_mct_no_preds_mini <- read_rds("model_objects/mct_model_no_preds_mini.rds") 
+
+m_mct_full <- read_rds("model_objects/mct_model_full.rds")
+m_mct_no_age <- read_rds("model_objects/mct_model_no_age.rds") 
+m_mct_linear_age <- read_rds("model_objects/mct_model_linear_age.rds") 
+m_mct_no_preds <- read_rds("model_objects/mct_model_no_preds.rds") 
+
+m_mct_full_without_goldfish <- read_rds("model_objects/mct_model_full_without_goldfish.rds")
+m_mct_no_age_without_goldfish <- read_rds("model_objects/mct_model_no_age_without_goldfish.rds") 
+m_mct_linear_age_without_goldfish <- read_rds("model_objects/mct_model_linear_age_without_goldfish.rds") 
+m_mct_no_preds_without_goldfish <- read_rds("model_objects/mct_model_no_preds_without_goldfish.rds") 
 
 my_summary <- function(x, ...) {
 	x %>%
@@ -38,6 +48,29 @@ my_summary <- function(x, ...) {
 		kable() %>%
 		return
 }
+
+##### investigate pareto k values ##### move out once done
+library(loo)
+loo_output <- m_mct_full_mini$criteria$loo
+print(loo_output)
+plot(loo_output)
+pareto_k <- pareto_k_values(loo_output)
+range(pareto_k)
+
+# Categorize Pareto k values
+k_vals <- as.numeric(pareto_k_values(loo_output))
+# Create summary tibble
+pareto_summary <- tibble(
+  k = k_vals,
+  category = cut(
+    k_vals,
+    breaks = c(-Inf, 0.5, 0.7, 1, Inf),
+    labels = c("Good (<=0.5)", "Ok (0.5–0.7)", "Bad (0.7–1)", "Very Bad (>1)")
+  )
+)
+#
+table(pareto_summary$category)
+prop.table(table(pareto_summary$category))
 ```
 
 # Model comparisons
@@ -45,13 +78,30 @@ my_summary <- function(x, ...) {
 ## Dilemma task
 
 ```{r}
-loo_compare(m_dil_full, m_dil_no_age, m_dil_linear_age, m_dil_no_preds)
+# kfold comparison - load k-fold objects
+k_fold_m_dil_full <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_full_new.rds")
+k_fold_m_dil_no_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_no_age.rds")
+k_fold_m_dil_linear_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_linear_age.rds")
+k_fold_m_dil_no_preds <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_no_preds.rds")
+loo_compare(k_fold_m_dil_full, k_fold_m_dil_no_age, k_fold_m_dil_linear_age, k_fold_m_dil_no_preds)
 ```
 
-## Moral Circle task
+## Moral Circle (mini)
+
+```{r}
+loo_compare(m_mct_full_mini, m_mct_no_age_mini, m_mct_linear_age_mini, m_mct_no_preds_mini)
+```
+
+## Moral Circle (full version - all entities)
 
 ```{r}
 loo_compare(m_mct_full, m_mct_no_age, m_mct_linear_age, m_mct_no_preds)
+```
+
+## Moral Circle (full version - NO GOLDFISH)
+
+```{r}
+loo_compare(m_mct_full_without_goldfish, m_mct_no_age_without_goldfish, m_mct_linear_age_without_goldfish, m_mct_no_preds_without_goldfish)
 ```
 
 # Investigating effects
@@ -73,22 +123,22 @@ demogs <- m_dil_full$data %>%
 	       exposure_diff, smart_diff, sentient_diff, sim_diff) %>%
 	unique()
 
-Modes <- function(x) {
-  ux <- unique(x)
-  tab <- tabulate(match(x, ux))
-  ux[tab == max(tab)]
-}
+#Modes <- function(x) {
+#  ux <- unique(x)
+#  tab <- tabulate(match(x, ux))
+#  ux[tab == max(tab)]
+#}
 nd <- expand_grid(h_nh_ratio=0,
 		  zage=0, gender=c(-0.5, 0.5), dilemma_category=c(-0.5, 0.5),
-	     diet = Modes(demogs$diet),
-	     exposure_sum = Modes(demogs$exposure_sum),
-	     smart_sum = Modes(demogs$smart_sum),
-	     sentient_sum = Modes(demogs$sentient_sum),
-	     sim_sum = Modes(demogs$sim_sum),
-	     exposure_diff = Modes(demogs$exposure_diff),
-	     smart_diff = Modes(demogs$smart_diff),
-	     sentient_diff = Modes(demogs$sentient_diff),
-	     sim_diff = Modes(demogs$sim_diff))
+	     diet = 1,
+	     exposure_sum = median(demogs$exposure_sum),
+	     smart_sum = median(demogs$smart_sum),
+	     sentient_sum = median(demogs$sentient_sum),
+	     sim_sum = median(demogs$sim_sum),
+	     exposure_diff = median(demogs$exposure_diff),
+	     smart_diff = median(demogs$smart_diff),
+	     sentient_diff = median(demogs$sentient_diff),
+	     sim_diff = median(demogs$sim_diff))
 preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
 ```
 
@@ -96,17 +146,24 @@ The posterior mean probability of rescuing the non-humans is `r mean(preds[,,1])
 
 The non-interaction coefficients tell us whether or not the extent of this PHB varies with individual level predictors.
 ```{r}
+set.seed(123)
 my_summary(x,
 	       b_gender,
 	       bsp_modiet,
+	       bsp_moexposure_sum,
 	       bsp_mosmart_sum,
 	       bsp_mosentient_sum,
 	       bsp_mosim_sum)
 ```
 
-The 95% CI intervals for the effects of `sentient_sum`, `sim_sum` and `smart_sum` all entirely exclude zero, i.e. we are extremely certain that they have an effect.  The CI interval for the effect of `diet` includes zero but the posterior probability of a negative effect is 0.96 which is still very high and we can claim an effect of diet with confidence.  The only predictor without a clear effect is `gender`, where we have only very weak evidence of a negative effect.
+ADJUST mo variable estimate to reflect the total effect
 
-The directions of the effects are mostly unsurprising, negative effects indicate that higher values of the predictor reduce PHB, so PHB is weaker in vegans than omnivores and weaker in people who gave high smartness scores to non-humans.  However, PHB is stronger in people who gave high sentience scores to non-humans.
+The 95% CI intervals for the effects of `sim_sum` and `smart_sum` entirely exclude zero, i.e. we are extremely certain that they have an effect. A greater difference in perceived smartness between humans and non-humans (cows and cats, respectively) is associated with a higher pro-human bias. In contrast, a greater perceived similarity between humans and non-humans is associated with a lower pro-human bias. The CI interval for the effect of `diet` includes zero but the posterior probability of a negative effect is 0.93 which is still very high and we can claim an effect of diet with confidence (i.e., the less animal products one consumes is associated with lower PHB). For `gender` we are moderately certain (85%) of a negative effect, i.e., being female is associated with reduced PHB. For `sentient_sum`, we are weakly certain of a negative effect, meaning that a greater difference in perceived sentience between humans and non-humans is associated with a lower pro-human bias. Correct?? 
+
+Negative effects indicate that higher values of the predictor reduce PHB, and positive values indicate that higher values of that predictor increase PHB. 
+So PHB is weaker in vegans than omnivores and weaker in females than males and weaker in those who perceive animals to be more similar to humans. 
+For some reason PHB is weaker in those participants, who assign humans in comparison to non-humans a higher rating in sentience.
+PHB is higher for those who perceive humans to be smarter than non-humans.
 
 The effect of `h_nh_ratio` gives us some secondary insight into pro-human bias.  A stronger effect of `h_nh_ratio` means that the extremely strong preference to save humans decreases more rapidly as the number of non-human animals increases, while a weaker effect means the PHB is ``hard to shift''.  Let's look at these effects:
 
@@ -121,14 +178,18 @@ my_summary(x,
 	       `bsp_mosim_sum:h_nh_ratio`)
 ```
 
-We are very certain of a positive effect of `h_nh_ratio`, i.e. people are sensitive the the numbers of animals.  Only one of the interaction effects has a 95% CI excluding zero, the interaction with `sentient_sum`, but there is still moderate evidence of interactions with `sim_sum` and `smart_sum`, and weak evidence of an interaction with diet.  However, looking at the posterior mean values, these interactions are very small relative to the fixed effect!
+ADJUST h_nh_ratio estimate
+
+We are very certain of a positive effect of `h_nh_ratio`, i.e. that people are sensitive the the numbers of animals (the more humans in comparison to nonhumans the higher the probability to save humans).
+Only the interaction with `smart_sum` has a 95% CI excluding zero, meaning we are very certain that people who rate humans as smarter than non_humans increase the impact of ratio on PHB.
+Only one of the interaction effects has a , the interaction with `sentient_sum`, but there is still moderate evidence of interactions with `sim_sum` and , and weak evidence of an interaction with diet.  However, looking at the posterior mean values, these interactions are very small relative to the fixed effect!
 
 ### Moral divide
 
 Moral divide in this task is conveyed by the effect of `dilemma_category`:
 
 ```{r}
-my_summary(x, b_dilemma_category,
+my_summary(x, `b_dilemma_category`,
 	       `b_gender:dilemma_category`,
 	       `bsp_modiet:dilemma_category`,
 	       `bsp_dilemma_category:mosmart_diff`,
@@ -151,14 +212,14 @@ my_summary(x,
 	   "cor_id__dilemma_category__h_nh_ratio")
 ```
 
-## Moral Circle task
+## Moral Circle task (mini version)
 
 ### Pro-human bias
 
-In this task, PHB corresponds directly to the effect of the `non_human` predictor:
+In this task, PHB corresponds directly to the effect of the `entity` predictor:
 
 ```{r}
-x <- as_draws_df(m_mct_full)
+x <- as_draws_df(m_mct_full_mini)
 my_summary(x,
 	   b_entity,
 	   `b_gender:entity`,
@@ -169,7 +230,7 @@ my_summary(x,
 	   `bsp_mosim_sum:entity`)
 ```
 
-We see strong evidence of PHB with the 95% CI for `b_entity` excluding zero.  The effect is positive meaning humans are more like to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
+We see moderate evidence of PHB (`b_entity`).  The effect is negative meaning humans are less likely to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
 
 ### Moral divide
 
@@ -200,13 +261,117 @@ my_summary(x,
 	   "cor_id__entity__nh_category")
 ```
 
+## Moral Circle task (full version - all entities)
+
+### Pro-human bias (full version - all entities)
+
+In this task, PHB corresponds directly to the effect of the `entity` predictor:
+
+```{r}
+x <- as_draws_df(m_mct_linear_age)
+my_summary(x,
+	   b_entity,
+	   `b_zage`,
+	   `b_zage:entity`,
+	   `b_gender:entity`,
+	   `bsp_modiet:entity`,
+	   `bsp_moexposure_sum:entity`,
+	   `bsp_mosmart_sum:entity`,
+	   `bsp_mosentient_sum:entity`,
+	   `bsp_mosim_sum:entity`)
+```
+
+We see strong evidence of PHB with the 95% CI for `b_entity` excluding zero.  The effect is positive meaning humans are more like to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
+
+### Moral divide (full version - all entities)
+
+In this task, moral divide corresponds directly to the effect of the `nh_category` predictor:
+
+```{r}
+my_summary(x,
+	   b_nh_category,
+	   `b_zage:nh_category`,
+	   `b_gender:nh_category`,
+	   `bsp_modiet:nh_category`,
+	   `bsp_nh_category:moexposure_diff`,
+	   `bsp_nh_category:mosmart_diff`,
+	   `bsp_nh_category:mosentient_diff`,
+	   `bsp_nh_category:mosim_diff`)
+```
+
+Here we find moderate evidence of moral divide, with posterior probability 0.8.  The effect is negative meaning, surprisingly, food animals are more likely to be placed in higher circles than companion animals.  There is weak evidence of an interaction with diet, and strong to very strong evidence of interactions with `exposure_diff`, `sentient_diff`, and `smart_diff`.
+
+### Random effects and their correlation (full version - all entities)
+
+```{r}
+my_summary(x,
+	   "sd_id__Intercept",
+	   "sd_id__entity",
+	   "sd_id__nh_category",
+	   "cor_id__Intercept__entity",
+	   "cor_id__Intercept__nh_category",
+	   "cor_id__entity__nh_category")
+```
+
+## Moral Circle task (full version - NO GOLDFISH)
+
+### Pro-human bias (full version - NO GOLDFISH)
+
+In this task, PHB corresponds directly to the effect of the `entity` predictor:
+
+```{r}
+x <- as_draws_df(m_mct_linear_age_without_goldfish)
+my_summary(x,
+	   b_entity,
+	   `b_zage`,
+	   `b_zage:entity`,
+	   `b_gender:entity`,
+	   `bsp_modiet:entity`,
+	   `bsp_moexposure_sum:entity`,
+	   `bsp_mosmart_sum:entity`,
+	   `bsp_mosentient_sum:entity`,
+	   `bsp_mosim_sum:entity`)
+```
+
+We see strong evidence of PHB with the 95% CI for `b_entity` excluding zero.  The effect is positive meaning humans are more like to be placed in a higher worth circle than non-humans.  Somewhat curiously we see extremely strong evidence of interactions with `exposure_sum`, `sim_sum` and `diet` but absolutely none for `exposure_sum` and `sim_sum`.  Unsuprisingly, PHB is weaker in vegetarians and vegans than in omnivores and also weaker in people who gave high smartness scores to both kinds of non-human animal.  However, it's stronger in people who gave high sentience scores to both.
+
+### Moral divide (full version - NO GOLDFISH)
+
+In this task, moral divide corresponds directly to the effect of the `nh_category` predictor:
+
+```{r}
+my_summary(x,
+	   b_nh_category,
+	   `b_zage:nh_category`,
+	   `b_gender:nh_category`,
+	   `bsp_modiet:nh_category`,
+	   `bsp_nh_category:moexposure_diff`,
+	   `bsp_nh_category:mosmart_diff`,
+	   `bsp_nh_category:mosentient_diff`,
+	   `bsp_nh_category:mosim_diff`)
+```
+
+Here we find moderate evidence of moral divide, with posterior probability 0.8.  The effect is negative meaning, surprisingly, food animals are more likely to be placed in higher circles than companion animals.  There is weak evidence of an interaction with diet, and strong to very strong evidence of interactions with `exposure_diff`, `sentient_diff`, and `smart_diff`.
+
+### Random effects and their correlation (full version - NO GOLDFISH)
+
+```{r}
+my_summary(x,
+	   "sd_id__Intercept",
+	   "sd_id__entity",
+	   "sd_id__nh_category",
+	   "cor_id__Intercept__entity",
+	   "cor_id__Intercept__nh_category",
+	   "cor_id__entity__nh_category")
+```
+
 # Prediction tables
 
 ## Dilemma task
 
 ```{r, include=FALSE}
 # Recover age scaling constants
-unique_ages <- read_csv("data/meta_data_odc.csv") %>%
+unique_ages <- read_csv("data/combined_dil.csv") %>%
 	select(id, age) %>%
 	filter(age > 0) %>%
 	unique %>%
@@ -256,7 +421,7 @@ for(i in 1:N_windows) {
 		select(all_of(c("id", varnames))) %>%
 		unique()
 	for(v in varnames) {
-		nd[[v]] <- round(mean(age_demogs[[v]]))
+		nd[[v]] <- round(median(age_demogs[[v]]))
 	}
 
 	nd$zage <- zages[1]
@@ -298,7 +463,7 @@ for(i in 1:N_windows) {
 	# Calculate posterior probability that coefficient of category is positive in the 100:1 case
 	nd <- tibble(zage = zages, gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0.5)
 	for(v in varnames) {
-		nd[[v]] <- round(mean(age_demogs[[v]]))
+		nd[[v]] <- round(median(age_demogs[[v]]))
 	}
 	nd$dilemma_category <- 0.5
 	companion_preds_100 <- posterior_linpred(m_dil_full, newdata=nd, re_formula=NA, draw_ids=draw_ids)
@@ -347,7 +512,7 @@ table2 %>%
 # extreme form of the dilemma) and dilemma_category at 0 (again to average out
 # moral divide effects, analogus to holding gender=0).
 nd <- tibble(zage = (seq(5, 25) - age_center) / age_scale, gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0)
-# Use a loop to also set all the individual level metrics to their mean
+# Use a loop to also set all the individual level metrics to their median
 # values
 varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
 	      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
@@ -355,7 +520,7 @@ all_demogs <- m_dil_full$data %>%
 	select(all_of(c("id", varnames))) %>%
 	unique()
 for(v in varnames) {
-	nd[[v]] <- round(mean(all_demogs[[v]]))
+	nd[[v]] <- round(median(all_demogs[[v]]))
 }
 # Ask the model for predictions about this dataframe.  Since the only thing
 # which varies is age, we are basically just asking it to present the age
@@ -382,7 +547,12 @@ nd$age <- nd$zage*age_scale + age_center
 ggplot(nd) +
 	geom_line(aes(x=age, y=pmean)) +
 	geom_point(aes(x=age, y=pmean)) +
-	geom_ribbon(aes(x=age, ymin=hpd_lo, ymax=hpd_hi), alpha=0.25)
+	geom_ribbon(aes(x=age, ymin=hpd_lo, ymax=hpd_hi), alpha=0.25) +
+  theme_classic() +
+  xlab("Age") + ylab("Save 1 Human > 100 Nonhumans") +
+  theme(axis.text = element_text(size=15),
+        axis.title = element_text(size=17)
+  )
 
 # Here we are transforming preds from a matrix with 21 rows (one for
 # each age 5, 6, 7, ..., 25) which gives predictions per age to one
@@ -411,10 +581,11 @@ for(i in 1:dim(year_steps)[1]) {
 biggest_steps <- biggest_steps + 4.5
 # Here is the posterior mean value of the biggest step, i.e. our single
 # best guess at that age:
-mean(biggest_steps)	# 16.83
+mean(biggest_steps)	# 15
 # We can also put posterior probabilities on any age interval:
-mean((biggest_steps > 15 & biggest_steps < 18)) # 0.728
-mean((biggest_steps > 14 & biggest_steps < 19)) # 0.9128
+mean((biggest_steps > 13 & biggest_steps < 17)) # 0.85
+mean((biggest_steps > 12 & biggest_steps < 18)) # 0.96
+quantile(biggest_steps, probs = c(0.025, 0.975))
 ```
 
 ## Moral circle task
@@ -422,8 +593,8 @@ mean((biggest_steps > 14 & biggest_steps < 19)) # 0.9128
 ### At mean age, modal individual predictors
 
 ```{r}
-nd_skel <- m_mct_full$data %>%
-	select(entity, nh_category, mct_animal) %>%
+nd_skel <- m_mct_full_mini$data %>%
+	select(entity, nh_category) %>%
 	unique
 
 varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
@@ -435,31 +606,37 @@ demogs <- m_dil_full$data %>%
 nd <- nd_skel
 nd$zage <- 0
 nd$gender <- 0
-nd$diet <- Modes(demogs$diet)
-nd$exposure_sum <- Modes(demogs$exposure_sum)
-nd$smart_sum <- Modes(demogs$smart_sum)[1]
-nd$sentient_sum <- Modes(demogs$sentient_sum)
-nd$sim_sum <- Modes(demogs$sim_sum)
-nd$exposure_diff <- Modes(demogs$exposure_diff)
-nd$smart_diff <- Modes(demogs$smart_diff)
-nd$sentient_diff <- Modes(demogs$sentient_diff)
-nd$sim_diff <- Modes(demogs$sim_diff)
+nd$diet <- 1
+nd$exposure_sum <- round(median((demogs$exposure_sum)))
+nd$smart_sum <- round(median((demogs$smart_sum)[1]))
+nd$sentient_sum <- round(median((demogs$sentient_sum)))
+nd$sim_sum <- round(median((demogs$sim_sum)))
+nd$exposure_diff <- round(median((demogs$exposure_diff)))
+nd$smart_diff <- round(median((demogs$smart_diff)[1]))
+nd$sentient_diff <- round(median((demogs$sentient_diff)))
+nd$sim_diff <- round(median((demogs$sim_diff)))
 
-preds <- posterior_epred(m_mct_full, newdata=nd,
-		 re_formula =~(0 + nh_category | mct_animal))
+preds <- posterior_epred(m_mct_full_mini, newdata=nd,
+		 re_formula =~(0 + nh_category))
 
 nd %>%
-	select(mct_animal) %>%
-	mutate(mct_animal = str_to_title(mct_animal),
-	       c1 = colMeans(preds[,,1]),
-	       c2 = colMeans(preds[,,2]),
-	       c3 = colMeans(preds[,,3])) %>%
-	rename(Animal = mct_animal,
-	       `Outer circle` = c1,
-	       `Middle circle` = c2,
-	       `Inner circle` = c3) %>%
-	arrange(`Outer circle`) %>%
-	kable(digits = 2)
+  select(nh_category) %>%
+  mutate(category_new = case_when(
+    nh_category == -0.5 ~ "food",
+    nh_category == +0.5 ~ "companion",
+    nh_category == 0.0 ~ "human",
+    TRUE ~ "0"  # Convert numeric 0 to character "0"
+  ),
+  c1 = colMeans(preds[,,1]),
+  c2 = colMeans(preds[,,2]),
+  c3 = colMeans(preds[,,3])) %>%
+  mutate(category_new = str_to_title(category_new)) %>%
+  rename(Animal = category_new,
+         `Outer circle` = c1,
+         `Middle circle` = c2,
+         `Inner circle` = c3) %>%
+  arrange(`Outer circle`) %>%
+  kable(digits = 2)
 ```
 
 ### At mean age, modal individual predictors, food/companion contrast
@@ -468,20 +645,33 @@ nd %>%
 nd_food <- filter(nd, nh_category == -0.5)
 nd_comp <- filter(nd, nh_category == +0.5)
 
-food_preds <- posterior_epred(m_mct_full, newdata=nd_food, re_formula =~(0 + nh_category | mct_animal))
-comp_preds <- posterior_epred(m_mct_full, newdata=nd_comp, re_formula =~(0 + nh_category | mct_animal))
+food_preds <- posterior_epred(m_mct_full_mini, newdata=nd_food, re_formula =~(0 + nh_category))
+comp_preds <- posterior_epred(m_mct_full_mini, newdata=nd_comp, re_formula =~(0 + nh_category))
 
-foo <- 0.25*(comp_preds[,1,3] + comp_preds[,2,3] + comp_preds[,3,3] + comp_preds[,4,3])
-bar <- 0.25*(food_preds[,1,3] + food_preds[,2,3] + food_preds[,3,3] + food_preds[,4,3])
+foo <- comp_preds[,1,3]
+bar <- food_preds[,1,3]
 
-foo <- 0.25*(comp_preds[,1,2] + comp_preds[,2,2] + comp_preds[,3,2] + comp_preds[,4,2])
-bar <- 0.25*(food_preds[,1,2] + food_preds[,2,2] + food_preds[,3,2] + food_preds[,4,2])
+foo <-comp_preds[,1,2]
+bar <- food_preds[,1,2]
 
-foo <- 0.25*(comp_preds[,1,1] + comp_preds[,2,1] + comp_preds[,3,1] + comp_preds[,4,1])
-bar <- 0.25*(food_preds[,1,1] + food_preds[,2,1] + food_preds[,3,1] + food_preds[,4,1])
+foo <- comp_preds[,1,1]
+bar <- food_preds[,1,1]
 
 
 contrast <- comp_preds - food_preds
+#####
+#nd_food <- filter(nd, nh_category == -0.5)
+#nd_comp <- filter(nd, nh_category == +0.5)
+#food_preds <- posterior_epred(m_mct_full, newdata=nd_food, re_formula =~(0 + nh_category | mct_animal))
+#comp_preds <- posterior_epred(m_mct_full, newdata=nd_comp, re_formula =~(0 + nh_category | mct_animal))
+#foo <- 0.25*(comp_preds[,1,3] + comp_preds[,2,3] + comp_preds[,3,3] + comp_preds[,4,3])
+#bar <- 0.25*(food_preds[,1,3] + food_preds[,2,3] + food_preds[,3,3] + food_preds[,4,3])
+#foo <- 0.25*(comp_preds[,1,2] + comp_preds[,2,2] + comp_preds[,3,2] + comp_preds[,4,2])
+#bar <- 0.25*(food_preds[,1,2] + food_preds[,2,2] + food_preds[,3,2] + food_preds[,4,2])
+#foo <- 0.25*(comp_preds[,1,1] + comp_preds[,2,1] + comp_preds[,3,1] + comp_preds[,4,1])
+#bar <- 0.25*(food_preds[,1,1] + food_preds[,2,1] + food_preds[,3,1] + food_preds[,4,1])
+#contrast <- comp_preds - food_preds
+####
 ```
 
 ### Showing developmental shifts
@@ -496,12 +686,12 @@ results <- tibble(window=character(), animal=character(),
 		c1=numeric(), c2=numeric(), c3=numeric())
 
 for(i in 1:N_windows) {
-	draw_ids <- sample(1:nrow(as_draws_df(m_mct_full)), size=1000)
+	draw_ids <- sample(1:nrow(as_draws_df(m_mct_full_mini)), size=1000)
 
 	ages <- seq(window_lbs[i], window_ubs[i], 1)
 	zages <- (ages - age_center) / age_scale
 
-	age_demogs <- m_mct_full$data %>%
+	age_demogs <- m_mct_full_mini$data %>%
 		filter(zage >= zages[1],
 		       zage <  zages[length(zages)]) %>%
 		select(all_of(c("id", "diet", varnames))) %>%
@@ -509,31 +699,37 @@ for(i in 1:N_windows) {
 
 	nd_demogs <- expand_grid(
 		zage = zages,
-		diet = Modes(age_demogs$diet),
-		exposure_sum = Modes(age_demogs$exposure_sum),
-		smart_sum = Modes(age_demogs$smart_sum),
-		sentient_sum = Modes(age_demogs$sentient_sum),
-		sim_sum = Modes(age_demogs$sim_sum),
-		exposure_diff = Modes(age_demogs$exposure_diff),
-		smart_diff = Modes(age_demogs$smart_diff),
-		sentient_diff = Modes(age_demogs$sentient_diff),
-		sim_diff = Modes(age_demogs$sim_diff)
+		diet = 1,
+		exposure_sum = round(median((age_demogs$exposure_sum))),
+		smart_sum = round(median((age_demogs$smart_sum))),
+		sentient_sum = round(median((age_demogs$sentient_sum))),
+		sim_sum = round(median((age_demogs$sim_sum))),
+		exposure_diff = round(median((age_demogs$exposure_diff))),
+		smart_diff = round(median((age_demogs$smart_diff))),
+		sentient_diff = round(median((age_demogs$sentient_diff))),
+		sim_diff = round(median((age_demogs$sim_diff)))
 	)
 	nd_demogs$gender <- 0
 
 	nd <- crossing(nd_skel, nd_demogs)
 
-	preds <- posterior_epred(m_mct_full, newdata=nd,
-			 re_formula=~(0 + nh_category | mct_animal))
+	preds <- posterior_epred(m_mct_full_mini, newdata=nd,
+			 re_formula=~(0 + nh_category))
 
-	res_win <- tibble(animal=character(), c1=numeric(), c2=numeric(), c3=numeric())
-	for(animal in unique(nd_skel$mct_animal)) {
-		indices <- which(nd$mct_animal == animal)
-		res_win <- add_row(res_win, animal=animal,
-				   c1 = mean(preds[,indices, 1]),
-				   c2 = mean(preds[,indices, 2]),
-				   c3 = mean(preds[,indices, 3]))
-	}
+	# Create a mapping from numeric values to animal names
+animal_mapping <- c("0" = "human", "0.5" = "cat", "-0.5" = "cow")
+
+res_win <- tibble(animal=character(), c1=numeric(), c2=numeric(), c3=numeric())
+for(animal in unique(nd_skel$nh_category)) {
+    indices <- which(nd$nh_category == animal)
+    # Use the mapping to convert numeric values to animal names
+    animal_name <- animal_mapping[as.character(animal)]
+    res_win <- add_row(res_win, 
+                       animal=animal_name,  # Use the mapped animal name
+                       c1 = mean(preds[,indices, 1]),
+                       c2 = mean(preds[,indices, 2]),
+                       c3 = mean(preds[,indices, 3]))
+}
 	res_win$window <- paste(min(ages), max(ages), sep=" - ")
 	results <- add_row(results, arrange(res_win, animal))
 }
@@ -548,21 +744,21 @@ results %>%
 ```
 
 
-# Comparing individuals across tasks
+# Comparing individuals across tasks (dil & mini mct)
 
 ```{r}
 
 # Wrangle random effects
-ranefs <- tibble(ranef(m_mct_full)$id[,1,"Intercept"])
+ranefs <- tibble(ranef(m_mct_full_mini)$id[,1,"Intercept"])
 colnames(ranefs) <- "mct_intercept"
-ranefs$id <- names(ranef(m_mct_full)$id[,1,"Intercept"])
-ranefs$mct_prohuman <- ranef(m_mct_full)$id[,1,"entity"]
-ranefs$mct_moraldiv <- ranef(m_mct_full)$id[,1,"nh_category"]
+ranefs$id <- names(ranef(m_mct_full_mini)$id[,1,"Intercept"])
+ranefs$mct_prohuman <- ranef(m_mct_full_mini)$id[,1,"entity"]
+ranefs$mct_moraldiv <- ranef(m_mct_full_mini)$id[,1,"nh_category"]
 ranefs$dil_prohuman <- ranef(m_dil_full)$id[,1,"Intercept"]
 ranefs$dil_moraldiv <- ranef(m_dil_full)$id[,1,"dilemma_category"]
 
 # Correlate pro human bias random effects across tasks
-ids <- unique(c(m_mct_full$data$id, m_dil_full$data$id))
+ids <- unique(c(m_mct_full_mini$data$id, m_dil_full$data$id))
 ids_by_mct_prohuman <- match(ids, ranefs %>% arrange(mct_prohuman) %>% pull(id))
 ids_by_dil_prohuman <- match(ids, ranefs %>% arrange(dil_prohuman) %>% pull(id))
 cor.test(ids_by_mct_prohuman, ids_by_dil_prohuman, method="kendall")
@@ -578,18 +774,26 @@ cor.test(ids_by_mct_moraldiv, ids_by_dil_moraldiv, method="kendall")
 ## MCMC sample pair plots
 
 ```{r}
-pairs(m_mct_full, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
-pairs(m_mct_full, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
-pairs(m_mct_full, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
+pairs(m_mct_full_mini, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
+pairs(m_mct_full_mini, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
+pairs(m_mct_full_mini, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
 
 pairs(m_dil_full, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
 pairs(m_dil_full, variable=c("bsp_dilemma_category:moexposure_diff", "bsp_dilemma_category:mosmart_diff", "bsp_dilemma_category:mosentient_diff", "bsp_dilemma_category:mosim_diff"))
+
+#pairs(m_mct_linear_age, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
+#pairs(m_mct_linear_age, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
+#pairs(m_mct_linear_age, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
+
+#pairs(m_mct_linear_age_without_goldfish, variable=c("bsp_modiet", "bsp_moexposure_sum", "bsp_mosmart_sum", "bsp_mosentient_sum", "bsp_mosim_sum"))
+#pairs(m_mct_linear_age_without_goldfish, variable=c("bsp_nh_category:moexposure_diff", "bsp_nh_category:mosmart_diff", "bsp_nh_category:mosentient_diff", "bsp_nh_category:mosim_diff"))
+#pairs(m_mct_linear_age_without_goldfish, variable=c("bsp_moexposure_sum:entity", "bsp_mosmart_sum:entity", "bsp_mosentient_sum:entity", "bsp_mosim_sum:entity"))
 ```
 
 ## Posterior sample correlations
 
 ```{r}
-x <- as_draws_df(m_mct_full)
+x <- as_draws_df(m_mct_full_mini)
 of_interest <- c()
 for(c in colnames(x)) {
 	if(str_starts(c, "b") & !str_detect(c, "Intercept")) {
@@ -622,13 +826,35 @@ pp_check(m_dil_full, ndraws=50, type="dens_overlay_grouped", group="sentient_sum
 pp_check(m_dil_full, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
 ```
 
-### Moral circle task
+### Moral circle task (mini)
 
 ```{r}
-pp_check(m_mct_full, ndraws=50)
-pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="entity")
-pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="nh_category")
-pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
-pp_check(m_mct_full, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
-pp_check(m_mct_full, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
+pp_check(m_mct_full_mini, ndraws=50)
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="entity")
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="nh_category")
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
+pp_check(m_mct_full_mini, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
+pp_check(m_mct_full_mini, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
+```
+
+### Moral circle task (full version - all entities)
+
+```{r}
+pp_check(m_mct_linear_age, ndraws=50)
+#pp_check(m_mct_linear_age, ndraws=50, type="dens_overlay_grouped", group="entity")
+#pp_check(m_mct_linear_age, ndraws=50, type="dens_overlay_grouped", group="nh_category")
+#pp_check(m_mct_linear_age, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
+#pp_check(m_mct_linear_age, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
+#pp_check(m_mct_linear_age, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
+```
+
+### Moral circle task (full version - NO GOLDFISH)
+
+```{r}
+pp_check(m_mct_linear_age_without_goldfish, ndraws=50)
+#pp_check(m_mct_linear_age_without_goldfish, ndraws=50, type="dens_overlay_grouped", group="entity")
+#pp_check(m_mct_linear_age_without_goldfish, ndraws=50, type="dens_overlay_grouped", group="nh_category")
+#pp_check(m_mct_linear_age_without_goldfish, ndraws=50, type="dens_overlay_grouped", group="smart_sum")
+#pp_check(m_mct_linear_age_without_goldfish, ndraws=50, type="dens_overlay_grouped", group="sentient_sum")
+#pp_check(m_mct_linear_age_without_goldfish, ndraws=50, type="error_scatter_avg_vs_x", x="zage")
 ```

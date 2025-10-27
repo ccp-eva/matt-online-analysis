@@ -17,13 +17,14 @@ age_center <- attr(scaled_ages, "scaled:center")
 age_scale <- attr(scaled_ages, "scaled:scale")
 
 # Some utility functions used for all/most plots
-add_missing_vars <- function(m, nd) {
+add_missing_vars <- function(m, nd, zage_min=-10, zage_max=10) {
 	participants <- m$data %>%
 		select(id, zage,
 		       exposure_sum,  smart_sum,  sentient_sum,  sim_sum,
 		       exposure_diff, smart_diff, sentient_diff, sim_diff,
 		       ) %>%
-		unique()
+		unique() %>%
+	  filter(zage >= zage_min, zage <= zage_max)
 	provided_cols <- colnames(nd)
 	all_cols <- c(
 	       "exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
@@ -31,7 +32,7 @@ add_missing_vars <- function(m, nd) {
 	       )
 	for(x in all_cols) {
 		if(!(x %in% provided_cols)) {
-			nd[[x]] <- median(participants[[x]])
+			nd[[x]] <- round(median(participants[[x]]))
 		}
 	}
 	if(!("zage" %in% provided_cols)) {  
@@ -160,8 +161,9 @@ do_binned_age_plot <- function(m, d, N=10) {
 	# Add each bin's predictions to an overall result table, plot_t
 	plot_t <- tibble(age_bracket=integer(), h_nh_ratio=numeric(), dilemma_category=numeric(), `Save nonhumans`=numeric(), Unsure=numeric(), `Save humans`=numeric())
 	for(i in 1:N) {
-		nd <- expand_grid(h_nh_ratio=unique(d$h_nh_ratio), dilemma_category=c(-0.5, 0.5), zage=seq(cutpoints[i], cutpoints[i+1], 0.1))
-		nd <- add_missing_vars(m, nd)
+		nd <- expand_grid(h_nh_ratio=unique(d$h_nh_ratio), dilemma_category=c(-0.5, 0.5),
+		                  zage=seq(cutpoints[i], cutpoints[i+1], 0.25))
+		nd <- add_missing_vars(m, nd, zage_min=cutpoints[i], zage_max=cutpoints[i+1])
 		preds <- get_preds(m, nd) %>%
 			group_by(h_nh_ratio, dilemma_category) %>%
 			summarise(`Save nonhumans` = mean(`Save nonhumans`),

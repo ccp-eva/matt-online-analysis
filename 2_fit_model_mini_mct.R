@@ -8,7 +8,7 @@ dir.create("model_objects", showWarnings=FALSE)
 
 base_priors <- prior(normal(0, 1.5),  class="b", coef="entity") +
 	       prior(normal(0, 1.5),  class="b", coef="nh_category") +
-	       prior(exponential(1.5), class="sd")
+	       prior(exponential(5), class="sd")
 
 indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="modiet") +
@@ -18,7 +18,10 @@ indiv_priors <-	prior(normal(0, 1.5),  class="b", coef="gender") +
 	        prior(normal(0, 1.5),  class="b", coef="mosim_sum") +
 	        prior(normal(0, 0.75),  class="b")	# Interactions
 
-gp_priors <- prior(exponential(5), class="sdgp")
+gp_priors <- prior(exponential(10), class="sdgp")
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzage") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzageentity") +
+	     prior(inv_gamma(1.6083562, 5*0.073606), class="lscale", coef="gpzagenh_category")
 
 # reduced data set - only human, cat & cow
 d_mini <- d %>% filter (mct_animal == "cow" | mct_animal == "cat" | mct_animal == "human")
@@ -28,8 +31,7 @@ m_mini <- brm(mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_
                 entity + gp(zage, by=entity) + gender:entity + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity +
                 nh_category + gp(zage, by=nh_category) + gender:nh_category + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
                 (1 + entity + nh_category|id),
-              prior=base_priors + indiv_priors +
-                prior(exponential(5), class="sdgp"),
+              prior=base_priors + indiv_priors + gp_priors,
               data=d_mini, family="cumulative", iter=5000, 
               chains=4, cores=4,  control = list(adapt_delta = 0.95), 
               save_pars = save_pars(all = TRUE))
@@ -54,7 +56,7 @@ m_mini_linear_age <- brm(mct_position_numeric ~ zage + gender + mo(diet) + mo(ex
                            nh_category + zage:nh_category + gender:nh_category +  mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category +
                            (1+entity + nh_category|id),
                          prior=base_priors + indiv_priors +
-                           prior(normal(0, 1.5),  class="b", coef="zage"),
+                           prior(normal(0, 0.375),  class="b", coef="zage"),
                          data=d_mini, family="cumulative", iter=10000,  
                          chains=5, cores=5,  control = list(adapt_delta = 0.95), 
                          save_pars = save_pars(all = TRUE))
