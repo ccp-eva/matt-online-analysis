@@ -423,6 +423,7 @@ for(i in 1:N_windows) {
 }
 
 preds <- avg_predictions(m_dil_full, newdata=huge_table, re_formula=NA, by=c("age_window", "dilemma_category", "h_nh_ratio"))
+
 ```
 
 ### Posterior mean probabilities of the three actions
@@ -520,6 +521,22 @@ sub_table1 %>%
 	       `Most likely to save 10 companions over 1 human` = most_likely_save_10_companions,
 	       `Most likely to save 2 companions over 1 human` = most_likely_save_2_companions,
 	       `Most likely to save 1 companions over 1 human` = most_likely_save_1_companions) %>%
+	arrange(`Age window`) %>%
+	kable()
+```
+
+### Age variation in effect of ratio
+
+Table of probability contrasts showing how the probability of choosing to save non-humans changes when `h_nh_ratio` changes from 2 to -2, i.e. when the dilemma changes from 1 human vs 100 non-humans to 100 humans vs 1 non-human.  The contrasts are all negative because everyone is somewhat more likely to save the non-humans when they are a large majority, but the magnitude of the contrast changes dramatically with age:
+
+```{r}
+avg_comparisons(m_dil_full, newdata=huge_table, variable=list(h_nh_ratio="minmax"),
+		by="age_window", re_formula=NA) %>%
+	as_tibble() %>%
+	filter(group == 1) %>%
+	mutate(age_window = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+	rename(`Age window` = age_window) %>%
+	select(`Age window`, estimate, conf.low, conf.high) %>%
 	arrange(`Age window`) %>%
 	kable()
 ```
