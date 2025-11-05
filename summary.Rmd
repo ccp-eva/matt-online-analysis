@@ -377,14 +377,10 @@ my_summary(x,
 
 ```{r, include=FALSE}
 # Recover age scaling constants
-unique_ages <- read_csv("data/combined_dil.csv") %>%
-	select(id, age) %>%
-	filter(age > 0) %>%
-	unique %>%
+unscaled_ages <- read_csv("data/combined_dil.csv") %>%
 	pull(age)
-scaled_ages <- scale(unique_ages)
-age_center <- attr(scaled_ages, "scaled:center")
-age_scale <- attr(scaled_ages, "scaled:scale")
+age_center <- mean(unscaled_ages)
+age_scale <- sd(unscaled_ages)
 
 # Iterate over age windows
 window_lbs <- c(5,  10, 15, 20, 30, 40, 50, 70)

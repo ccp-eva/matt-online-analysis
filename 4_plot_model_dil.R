@@ -6,15 +6,10 @@ dir.create("plots", showWarnings=FALSE)
 m <- read_rds("model_objects/dil_model_full.rds")
 d <- m$data
 
-unique_ages <- read_csv("data/meta_data_odc.csv") %>%
-	select(id, age) %>%
-	filter(age > 0) %>%
-	unique() %>%
+unscaled_ages <- read_csv("data/combined_dil.csv") %>%
 	pull(age)
-
-scaled_ages <- scale(unique_ages)
-age_center <- attr(scaled_ages, "scaled:center")
-age_scale <- attr(scaled_ages, "scaled:scale")
+age_center <- mean(unscaled_ages)
+age_scale <- sd(unscaled_ages)
 
 # Some utility functions used for all/most plots
 add_missing_vars <- function(m, nd, zage_min=-10, zage_max=10) {
@@ -162,7 +157,7 @@ do_binned_age_plot <- function(m, d, N=10) {
 	plot_t <- tibble(age_bracket=integer(), h_nh_ratio=numeric(), dilemma_category=numeric(), `Save nonhumans`=numeric(), Unsure=numeric(), `Save humans`=numeric())
 	for(i in 1:N) {
 		nd <- expand_grid(h_nh_ratio=unique(d$h_nh_ratio), dilemma_category=c(-0.5, 0.5),
-		                  zage=seq(cutpoints[i], cutpoints[i+1], 0.25))
+		                  zage=seq(cutpoints[i], cutpoints[i+1], 1 / age_scale))
 		nd <- add_missing_vars(m, nd, zage_min=cutpoints[i], zage_max=cutpoints[i+1])
 		preds <- get_preds(m, nd) %>%
 			group_by(h_nh_ratio, dilemma_category) %>%
