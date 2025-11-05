@@ -106,6 +106,23 @@ loo_compare(m_mct_full, m_mct_no_age, m_mct_linear_age, m_mct_no_preds)
 loo_compare(m_mct_full_without_goldfish, m_mct_no_age_without_goldfish, m_mct_linear_age_without_goldfish, m_mct_no_preds_without_goldfish)
 ```
 
+```{r, include=FALSE}
+# Unload a bunch of models to free up memory
+rm(m_dil_no_age)
+rm(m_dil_linear_age)
+rm(m_dil_no_preds)
+rm(m_mct_full)
+rm(m_mct_no_age)
+rm(m_mct_no_preds)
+rm(m_mct_no_age_mini)
+rm(m_mct_linear_age_mini)
+rm(m_mct_no_preds_mini)
+rm(m_mct_full_without_goldfish)
+rm(m_mct_no_age_without_goldfish)
+rm(m_mct_no_preds_without_goldfish)
+gc()
+```
+
 # Investigating effects
 
 ## Dilemma task
