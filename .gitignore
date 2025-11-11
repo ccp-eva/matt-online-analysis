@@ -6,8 +6,10 @@
 # 
 # Put your project-specific ignores here:
 model_objects/
-
-
+*.rds
+*.png
+*.zip
+*.pdf
 
 
 
