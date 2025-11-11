@@ -21,7 +21,7 @@ add_missing_vars <- function(m, nd, zage_min=-10, zage_max=10) {
 		       exposure_diff, smart_diff, sentient_diff, sim_diff,
 		       ) %>%
 		unique() %>%
-	  filter(zage >= zage_min, zage <= zage_max)
+	  filter(zage >= zage_min, zage < zage_max)
 	provided_cols <- colnames(nd)
 	all_cols <- c(
 	       "exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
