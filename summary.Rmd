@@ -15,6 +15,7 @@ library(brms)
 library(matrixStats)
 library(marginaleffects)
 library(knitr)
+options("marginaleffects_posterior_center" = "mean")
 options(width=120, digits=2)
 
 m_dil_full <- read_rds("model_objects/dil_model_full.rds") 
