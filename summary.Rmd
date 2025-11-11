@@ -448,22 +448,23 @@ preds <- avg_predictions(m_dil_full, newdata=huge_table, re_formula=NA, by=c("ag
 preds %>%
 	as_tibble() %>%
 	mutate(`Non-human type` = if_else(dilemma_category == -0.5, "Food", "Companion"),
-	       Ratio = case_when(h_nh_ratio == -2 ~ "100:1",
-	                         h_nh_ratio == -1 ~ "10:1",
-	                         h_nh_ratio == -0.333333 ~ "2:1",
+	       `H:NH ratio` = case_when(
+	                         h_nh_ratio == -2 ~ "1:100",
+	                         h_nh_ratio == -1 ~ "1:10",
+	                         h_nh_ratio == -0.333333 ~ "1:2",
 	                         h_nh_ratio == 0  ~ "1:1",
-	                         h_nh_ratio == 0.333333 ~ "1:2",
-	                         h_nh_ratio == 1 ~ "1:10",
-	                         h_nh_ratio == 2 ~ "1:100"),
+	                         h_nh_ratio == 0.333333 ~ "2:1",
+	                         h_nh_ratio == 1 ~ "10:1",
+				 h_nh_ratio == 2 ~ "100:1"),
 		Response = case_when(group == 1 ~ "Save non-humans",
 				     group == 2 ~ "Can't decide",
 				     group == 3 ~ "Save humans"),
-		Ratio = factor(Ratio, c("100:1", "10:1", "2:1", "1:1", "1:2", "1:10", "1:100"), ordered=TRUE),
+	       `H:NH ratio` = factor(`H:NH ratio`, c("1:100", "1:10", "1:2", "1:1", "2:1", "10:1", "100:1"), ordered=TRUE),
 		) %>%
 	rename(`Age window` = age_window) %>%
-	select(`Age window`, `Non-human type`, Ratio, Response, estimate) %>%
-	pivot_wider(id_cols=c("Age window", "Non-human type", Ratio), names_from=Response, values_from=estimate) %>%
-	arrange(`Age window`, Ratio, `Non-human type`) %>%
+	select(`Age window`, `Non-human type`, `H:NH ratio`, Response, estimate) %>%
+	pivot_wider(id_cols=c("Age window", "Non-human type", "H:NH ratio"), names_from=Response, values_from=estimate) %>%
+	arrange(`Age window`, `H:NH ratio`, `Non-human type`) %>%
 	kable()
 ```
 
