@@ -400,10 +400,13 @@ age_center <- mean(unscaled_ages)
 age_scale <- sd(unscaled_ages)
 
 # Iterate over age windows
-window_lbs <- c(5,  10, 15, 20, 30, 40, 50, 70)
-window_ubs <- c(9,  14, 19, 29, 39, 49, 69, 89)
-stopifnot(length(window_lbs) == length(window_ubs))
-N_windows <- length(window_lbs)
+N_windows <- 5
+unique_ages <- m_dil_full$data %>%
+	select(id, zage) %>%
+	unique %>%
+	pull(zage)
+cutpoints <- quantile(unique_ages, probs=(1/N_windows)*0:N_windows)
+cutpoints_years <- round(cutpoints*age_scale + age_center)
 
 huge_table <- tibble(dilemma_category=numeric(), h_nh_ratio=numeric(),
 		     age_window=character(), zage=numeric(), diet=integer(), gender=numeric(),
@@ -411,13 +414,13 @@ huge_table <- tibble(dilemma_category=numeric(), h_nh_ratio=numeric(),
 		     exposure_diff=integer(), smart_diff=integer(), sentient_diff=integer(), sim_diff=integer())
 
 for(i in 1:N_windows) {
-	ages <- seq(window_lbs[i], window_ubs[i], 1)
-	zages <- (ages - age_center) / age_scale
+	zages=seq(cutpoints[i], cutpoints[i+1], 1 / age_scale)
 
 	nd <- expand_grid(dilemma_category=unique(m_dil_full$data$dilemma_category),
 	                  h_nh_ratio=unique(m_dil_full$data$h_nh_ratio),
 	                  zage = zages)
-	nd$age_window <- paste(window_lbs[i], " - ", window_ubs[i], sep="")
+	nd$age_window <- paste(sprintf("%02d", cutpoints_years[i]),
+			       " - ", cutpoints_years[i+1] - 1, sep="")
 	nd$diet <- 1
 	nd$gender <- 0
 
@@ -456,8 +459,8 @@ preds %>%
 				     group == 2 ~ "Can't decide",
 				     group == 3 ~ "Save humans"),
 		Ratio = factor(Ratio, c("100:1", "10:1", "2:1", "1:1", "1:2", "1:10", "1:100"), ordered=TRUE),
-		`Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)
 		) %>%
+	rename(`Age window` = age_window) %>%
 	select(`Age window`, `Non-human type`, Ratio, Response, estimate) %>%
 	pivot_wider(id_cols=c("Age window", "Non-human type", Ratio), names_from=Response, values_from=estimate) %>%
 	arrange(`Age window`, Ratio, `Non-human type`) %>%
@@ -526,7 +529,6 @@ sub_table1 %>%
 	left_join(sub_table3) %>%
 	left_join(sub_table4) %>%
 	left_join(sub_table5) %>%
-	mutate(age_window = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
 	rename(`Age window` = age_window,
 	       `Most likely to save 1 human over 1 averae non-human` = most_likely_save_humans,
 	       `Most likely to save 100 companions over 1 human` = most_likely_save_100_companions,
@@ -547,7 +549,6 @@ avg_comparisons(m_dil_full, newdata=huge_table, variable=list(h_nh_ratio="minmax
 		by="age_window", re_formula=NA) %>%
 	as_tibble() %>%
 	filter(group == 1) %>%
-	mutate(age_window = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
 	rename(`Age window` = age_window) %>%
 	select(`Age window`, estimate, conf.low, conf.high) %>%
 	arrange(`Age window`) %>%
@@ -777,13 +778,13 @@ for(i in 1:N_windows) {
 preds <- avg_predictions(m_mct_full_mini, newdata=huge_table, re_formula=NA, by=c("age_window", "entity", "nh_category"))
 
 preds %>%
+	rename(`Age window` = age_window) %>%
 	mutate(group = case_when(group == 1 ~ "Outer circle",
 	                         group == 2 ~ "Middle circle",
 	                         group == 3 ~ "Inner circle"),
 	       animal = case_when(nh_category == 0 ~ "Human",
 				  nh_category == -0.5 ~ "Cow",
-				  nh_category == 0.5 ~ "Cat"),
-	       `Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+				  nh_category == 0.5 ~ "Cat")) %>%
 	select(-conf.low, -conf.high, -df, -nh_category, -entity) %>%
 	pivot_wider(id_cols=c(`Age window`, "animal"),
 		    names_from = group, values_from=estimate) %>%
@@ -805,10 +806,10 @@ draws %>%
 	select(drawid, draw, age_window, animal, estimate) %>%
 	pivot_wider(id_cols=c("drawid", "age_window"),
 		    names_from="animal", values_from="draw") %>%
+	rename(`Age window` = age_window) %>%
 	mutate(HumansSubtractFood = Human - Cow,
 	       HumansSubtractCompanion = Human - Cat,
-	       CompanionSubtractFood = Cat - Cow,
-	       `Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+	       CompanionSubtractFood = Cat - Cow) %>%
 	pivot_longer(cols=c("HumansSubtractFood", "HumansSubtractCompanion",
 			    "CompanionSubtractFood"),
 		     names_to="Contrast", values_to="x") %>%
@@ -834,7 +835,7 @@ draws %>%
 	group_by(age_window) %>%
 	summarise(HumansGreaterNon = mean(HumansGreaterNon),
 	          CompanionGreaterFood = mean(CompanionGreaterFood)) %>%
-	mutate(`Age window` = factor(age_window, c("5 - 9", "10 - 14", "15 - 19", "20 - 29", "30 - 39", "40 - 49", "50 - 69", "70 - 89"), ordered=TRUE)) %>%
+	rename(`Age window` = age_window) %>%
 	arrange(`Age window`) %>%
 	kable()
 ```
