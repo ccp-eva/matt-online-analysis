@@ -1,5 +1,7 @@
 library(tidyverse)
 library(brms)
+library(marginaleffects)
+options("marginaleffects_posterior_center" = "mean")
 
 dir.create("plots", showWarnings=FALSE)
 
@@ -159,11 +161,15 @@ do_binned_age_plot <- function(m, d, N=10) {
 		nd <- expand_grid(h_nh_ratio=unique(d$h_nh_ratio), dilemma_category=c(-0.5, 0.5),
 		                  zage=seq(cutpoints[i], cutpoints[i+1], 1 / age_scale))
 		nd <- add_missing_vars(m, nd, zage_min=cutpoints[i], zage_max=cutpoints[i+1])
-		preds <- get_preds(m, nd) %>%
-			group_by(h_nh_ratio, dilemma_category) %>%
-			summarise(`Save nonhumans` = mean(`Save nonhumans`),
-				  `Unsure` = mean(`Unsure`),
-				  `Save humans` = mean(`Save humans`))
+		preds <- avg_predictions(m, newdata=nd, re_formula=NA,
+					 by=c("dilemma_category", "h_nh_ratio")) %>%
+			 as_tibble() %>%
+			 mutate(response = case_when(group == 1 ~ "Save nonhumans",
+				                     group == 2 ~ "Unsure",
+				                     group == 3 ~ "Save humans")) %>%
+			 pivot_wider(id_cols=c("dilemma_category", "h_nh_ratio"),
+				     names_from=response,
+				     values_from=estimate)
 		preds$age_bracket <- i
 		plot_t <- rbind(plot_t, preds)
 	}
