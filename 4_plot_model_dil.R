@@ -13,6 +13,11 @@ unscaled_ages <- read_csv("data/combined_dil.csv") %>%
 age_center <- mean(unscaled_ages)
 age_scale <- sd(unscaled_ages)
 
+unique_ages <- d %>%
+	select(id, zage) %>%
+	unique %>%
+	pull(zage)
+
 # Some utility functions used for all/most plots
 add_missing_vars <- function(m, nd, zage_min=-10, zage_max=10) {
 	participants <- m$data %>%
@@ -45,12 +50,14 @@ add_missing_vars <- function(m, nd, zage_min=-10, zage_max=10) {
 }
 
 get_preds <- function(m, nd) {
+	provided_vars <- colnames(nd)
 	nd <- add_missing_vars(m, nd)
-	preds <- posterior_epred(m, newdata=nd, transform=TRUE, re_formula=NA)#, ndraws=2500)
-	nd$`Save nonhumans` <- colMeans(preds[,,1])
-	nd$`Unsure` <- colMeans(preds[,,2])
-	nd$`Save humans` <- colMeans(preds[,,3])
-	return(nd)
+	preds <- predictions(m, newdata=nd, re_formula=NA) %>%
+		pivot_wider(id_cols=all_of(provided_vars), names_from=group, values_from=estimate) %>%
+		rename(`Save nonhumans` = `1`,
+	               Unsure = `2`,
+	               `Save humans` = `3`)
+	return(left_join(nd, preds))
 }
 
 prep_for_plot <- function(d) {
@@ -141,10 +148,6 @@ ggsave("plots/dilemma_smart_sum_interaction.png", plot=p, dpi=600, width=160, he
 
 do_binned_age_plot <- function(m, d, N=10) {
 	# Split sampled age range into N equal bins
-	unique_ages <- d %>%
-		select(id, zage) %>%
-		unique %>%
-		pull(zage)
 	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
 	cutpoints_years <- round(cutpoints*age_scale + age_center)
 	age_bracket_labels <- character()
@@ -215,10 +218,6 @@ ggsave("plots/dilemma_age_10bins_interaction.png", plot=p, dpi=600, width=160, h
 
 do_individual_age_bin_plot <- function(N=10) {
 	# Split sampled age range into N equal bins
-	unique_ages <- d %>%
-		select(id, zage) %>%
-		unique %>%
-		pull(zage)
 	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
 	cutpoints_years <- round(cutpoints*age_scale + age_center)
 	age_bracket_labels <- character()
@@ -226,9 +225,12 @@ do_individual_age_bin_plot <- function(N=10) {
 		age_bracket_labels[i] <- paste(cutpoints_years[i], "-", cutpoints_years[i+1] - 1, " years", sep="")
 	}
 
-	preds <- posterior_epred(m)
+	preds <- predictions(m) %>%
+		as_tibble() %>%
+		filter(group == 3) %>%
+		pull(estimate)
 	nd <- m$data %>% select(id, zage, dilemma_category, h_nh_ratio, diet, smart_sum)
-	nd$p <- colMeans(preds[,,3])
+	nd$p <- preds
 	nd$age_bracket_index <- cut(nd$zage, breaks=cutpoints, labels=1:10, include.lowest=T)
 	nd$age_bracket <- age_bracket_labels[nd$age_bracket_index]
 	nd$age_bracket <- factor(nd$age_bracket, age_bracket_labels)
