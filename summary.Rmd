@@ -869,6 +869,68 @@ ids_by_dil_moraldiv <- match(ids, ranefs %>% arrange(dil_moraldiv) %>% pull(id))
 cor.test(ids_by_mct_moraldiv, ids_by_dil_moraldiv, method="kendall")
 ```
 
+# Task comparisons
+
+```{r}
+get_ranefs <- function(m, coef, label, N=5) {
+	ranefs <- ranef(m)$id
+	rt <- tibble(id = rownames(ranefs),
+		     rint = ranefs[,"Estimate", coef])
+	quantiles = seq(0, 1, 1/N)
+	cutoffs <- quantile(rt$rint, p=quantiles)
+	rt[[label]] <- cut(rt$rint, cutoffs, include.lowest=TRUE, labels=1:N)
+	return(rt)
+}
+
+rt <-  get_ranefs(m_dil_full, "dilemma_category", "dil_binned", 10)
+bin_means <- rt %>% group_by(dil_binned) %>% summarise(mean_dil_ranef = mean(rint))
+rt <- left_join(rt, bin_means)
+
+rt2 <- get_ranefs(m_mct_full_mini, "nh_category", "mct_binned", 10)
+bin_means2 <- rt2 %>% group_by(mct_binned) %>% summarise(mean_mct_ranef = mean(rint))
+rt2 <- left_join(rt2, bin_means2)
+
+rt <- left_join(select(rt, id, dil_binned, mean_dil_ranef),
+		select(rt2, id, mct_binned, mean_mct_ranef))
+
+d_dil_comp_food <- read_csv("data/combined_dil_comp_food.csv")
+d <- d_dil_comp_food %>%
+	select(id, choice_species) %>%
+	mutate(id=as.character(id)) %>%
+	right_join(rt)
+
+d_dilemma_comparison <- d %>%
+	group_by(dil_binned, mean_dil_ranef) %>%
+	summarise(N_cows = sum(choice_species == "cow"),
+		  N_cant=sum(choice_species == "cantDecide"),
+		  N_cats=sum(choice_species == "cat"))
+d_dilemma_comparison %>%
+	rename(Bin = dil_binned,
+               `Mean random effect value` = mean_dil_ranef,
+	       `N cows` = N_cows,
+	       `N cant devide` = N_cant,
+	       `N cats` = N_cats) %>%
+	kable()
+cor.test(d_dilemma_comparison$mean_dil_ranef, d_dilemma_comparison$N_cows)
+cor.test(d_dilemma_comparison$mean_dil_ranef, d_dilemma_comparison$N_cats)
+
+d_mct_comparison <- d %>%
+	group_by(mct_binned, mean_mct_ranef) %>%
+	summarise(N_cows = sum(choice_species == "cow"),
+		  N_cant=sum(choice_species == "cantDecide"),
+		  N_cats=sum(choice_species == "cat"))
+d_mct_comparison %>%
+	rename(Bin = mct_binned,
+               `Mean random effect value` = mean_mct_ranef,
+	       `N cows` = N_cows,
+	       `N cant devide` = N_cant,
+	       `N cats` = N_cats) %>%
+	kable()
+cor.test(d_mct_comparison$mean_mct_ranef, d_mct_comparison$N_cows)
+cor.test(d_mct_comparison$mean_mct_ranef, d_mct_comparison$N_cats)
+```
+
+
 # Model diagnostics
 
 ## MCMC sample pair plots
