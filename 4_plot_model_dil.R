@@ -2,53 +2,13 @@ library(tidyverse)
 library(brms)
 library(marginaleffects)
 options("marginaleffects_posterior_center" = "mean")
-
+source("util.R")
 dir.create("plots", showWarnings=FALSE)
 
 m <- read_rds("model_objects/dil_model_full.rds")
 d <- m$data
 
-unscaled_ages <- read_csv("data/combined_dil.csv") %>%
-	pull(age)
-age_center <- mean(unscaled_ages)
-age_scale <- sd(unscaled_ages)
-
-unique_ages <- d %>%
-	select(id, zage) %>%
-	unique %>%
-	pull(zage)
-
 # Some utility functions used for all/most plots
-add_missing_vars <- function(m, nd, zage_min=-10, zage_max=10) {
-	participants <- m$data %>%
-		select(id, zage,
-		       exposure_sum,  smart_sum,  sentient_sum,  sim_sum,
-		       exposure_diff, smart_diff, sentient_diff, sim_diff,
-		       ) %>%
-		unique() %>%
-	  filter(zage >= zage_min, zage < zage_max)
-	provided_cols <- colnames(nd)
-	all_cols <- c(
-	       "exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-	       "exposure_diff", "smart_diff", "sentient_diff", "sim_diff"
-	       )
-	for(x in all_cols) {
-		if(!(x %in% provided_cols)) {
-			nd[[x]] <- round(median(participants[[x]]))
-		}
-	}
-	if(!("zage" %in% provided_cols)) {  
-		nd$zage <- 0
-	}
-	if(!("gender" %in% provided_cols)) {  
-		nd$gender <- 0
-	}
-	if(!("diet" %in% provided_cols)) {  
-		nd$diet <- 1
-	}
-	return(nd)
-}
-
 get_preds <- function(m, nd) {
 	provided_vars <- colnames(nd)
 	nd <- add_missing_vars(m, nd)
@@ -148,11 +108,10 @@ ggsave("plots/dilemma_smart_sum_interaction.png", plot=p, dpi=600, width=160, he
 
 do_binned_age_plot <- function(m, d, N=10) {
 	# Split sampled age range into N equal bins
-	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
-	cutpoints_years <- round(cutpoints*age_scale + age_center)
+	cutpoints <- get_age_windows(N)
 	age_bracket_labels <- character()
 	for(i in 1:N) {
-		age_bracket_labels[i] <- paste(cutpoints_years[i], "-", cutpoints_years[i+1] - 1, " years", sep="")
+		age_bracket_labels[i] <- paste(cutpoints[i], "-", cutpoints[i+1] - 1, " years", sep="")
 	}
 
 	# For each age bin, take equally spaced ages along the way (steps of 0.1)
@@ -162,8 +121,8 @@ do_binned_age_plot <- function(m, d, N=10) {
 	plot_t <- tibble(age_bracket=integer(), h_nh_ratio=numeric(), dilemma_category=numeric(), `Save nonhumans`=numeric(), Unsure=numeric(), `Save humans`=numeric())
 	for(i in 1:N) {
 		nd <- expand_grid(h_nh_ratio=unique(d$h_nh_ratio), dilemma_category=c(-0.5, 0.5),
-		                  zage=seq(cutpoints[i], cutpoints[i+1], 1 / age_scale))
-		nd <- add_missing_vars(m, nd, zage_min=cutpoints[i], zage_max=cutpoints[i+1])
+		                  zage=age_to_zage(seq(cutpoints[i], cutpoints[i+1], 1)))
+		nd <- add_missing_vars(m, nd, age_min=cutpoints[i], age_max=cutpoints[i+1])
 		preds <- avg_predictions(m, newdata=nd, re_formula=NA,
 					 by=c("dilemma_category", "h_nh_ratio")) %>%
 			 as_tibble() %>%
@@ -218,11 +177,11 @@ ggsave("plots/dilemma_age_10bins_interaction.png", plot=p, dpi=600, width=160, h
 
 do_individual_age_bin_plot <- function(N=10) {
 	# Split sampled age range into N equal bins
-	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
-	cutpoints_years <- round(cutpoints*age_scale + age_center)
+	cutpoints <- get_age_windows(N)
+	zcutpoints <- age_to_zage(cutpoints)
 	age_bracket_labels <- character()
 	for(i in 1:N) {
-		age_bracket_labels[i] <- paste(cutpoints_years[i], "-", cutpoints_years[i+1] - 1, " years", sep="")
+		age_bracket_labels[i] <- paste(cutpoints[i], "-", cutpoints[i+1] - 1, " years", sep="")
 	}
 
 	preds <- predictions(m) %>%
@@ -231,7 +190,7 @@ do_individual_age_bin_plot <- function(N=10) {
 		pull(estimate)
 	nd <- m$data %>% select(id, zage, dilemma_category, h_nh_ratio, diet, smart_sum)
 	nd$p <- preds
-	nd$age_bracket_index <- cut(nd$zage, breaks=cutpoints, labels=1:10, include.lowest=T)
+	nd$age_bracket_index <- cut(nd$zage, breaks=zcutpoints, labels=1:N, include.lowest=T)
 	nd$age_bracket <- age_bracket_labels[nd$age_bracket_index]
 	nd$age_bracket <- factor(nd$age_bracket, age_bracket_labels)
 	nd$dilemma_category <- factor(nd$dilemma_category)

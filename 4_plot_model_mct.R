@@ -1,46 +1,10 @@
 library(tidyverse)
 library(brms)
 
+source("util.R")
+
 m <- read_rds("model_objects/mct_model_full.rds")
 d <- m$data
-
-unique_ages <- read_csv("data/meta_data_odc.csv") %>%
-	select(id, age) %>%
-	filter(age > 0) %>%
-	unique %>%
-	pull(age)
-scaled_ages <- scale(unique_ages)
-age_center <- attr(scaled_ages, "scaled:center")
-age_scale <- attr(scaled_ages, "scaled:scale")
-
-add_missing_vars <- function(m, nd) {
-	participants <- m$data %>%
-		select(id, zage,
-		       exposure_sum,  smart_sum,  sentient_sum,  sim_sum,
-		       exposure_diff, smart_diff, sentient_diff, sim_diff,
-		       diet) %>%
-		unique()
-	provided_cols <- colnames(nd)
-	all_cols <- c(
-	       "exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-	       "exposure_diff", "smart_diff", "sentient_diff", "sim_diff"
-	       )
-	for(x in all_cols) {
-		if(!(x %in% provided_cols)) {
-			nd[[x]] <- median(participants[[x]])
-		}
-	}
-	if(!("zage" %in% provided_cols)) {  
-		nd$zage <- 0
-	}
-	if(!("gender" %in% provided_cols)) {  
-		nd$gender <- 0
-	}
-	if(!("diet" %in% provided_cols)) {  
-		nd$diet <- 1
-	}
-	return(nd)
-}
 
 get_preds <- function(m, nd) {
 	nd <- add_missing_vars(m, nd)
@@ -127,11 +91,10 @@ do_binned_age_plot <- function(N=10) {
 		select(id, zage) %>%
 		unique %>%
 		pull(zage)
-	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
-	cutpoints_years <- round(cutpoints*age_scale + age_center)
+	cutpoints <- get_age_windows(N)
 	age_bracket_labels <- character()
 	for(i in 1:N) {
-		age_bracket_labels[i] <- paste(cutpoints_years[i], "-", cutpoints_years[i+1] - 1, " years", sep="")
+		age_bracket_labels[i] <- paste(cutpoints[i], "-", cutpoints[i+1] - 1, " years", sep="")
 	}
 
 	# For each age bin, take equally spaced ages along the way (steps of 0.1)
@@ -141,14 +104,14 @@ do_binned_age_plot <- function(N=10) {
 	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First`=numeric(), `Second`=numeric(), `Third`=numeric())
 	for(i in 1:N) {
 		nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
-		for(j in seq(cutpoints[i], cutpoints[i+1], 0.1)) {
+		for(j in age_to_zage(seq(cutpoints[i], cutpoints[i+1], 1))) {
 			nd_inner <- m$data %>%
 				select(entity, nh_category, mct_animal) %>%
 				unique
 			nd_inner$zage <- j
 			nd <- add_row(nd, nd_inner)
 		}
-		nd <- add_missing_vars(m, nd)
+		nd <- add_missing_vars(m, nd, age_min=cutpoints[i], age_max=cutpoints[i+1])
 		nd <- get_preds(m, nd) %>%
 			group_by(entity, nh_category, mct_animal) %>%
 			summarise(`First` = mean(`First`),
@@ -188,26 +151,21 @@ do_binned_age_plot <- function(N=10) {
 	return(p)
 }
 
-p <- do_binned_age_plot(5)
-ggsave("plots/mct_age_5bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
-p <- do_binned_age_plot(6)
-ggsave("plots/mct_age_6bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
-p <- do_binned_age_plot(8)
-ggsave("plots/mct_age_8bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
-p <- do_binned_age_plot(10)
-ggsave("plots/mct_age_10bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+#p <- do_binned_age_plot(5)
+#ggsave("plots/mct_age_5bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+#p <- do_binned_age_plot(6)
+#ggsave("plots/mct_age_6bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+#p <- do_binned_age_plot(8)
+#ggsave("plots/mct_age_8bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+#p <- do_binned_age_plot(10)
+#ggsave("plots/mct_age_10bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
 
 do_alt_binned_age_plot <- function(N=10) {
 	# Split sampled age range into N equal bins
-	unique_ages <- d %>%
-		select(id, zage) %>%
-		unique %>%
-		pull(zage)
-	cutpoints <- quantile(unique_ages, probs=(1/N)*0:N)
-	cutpoints_years <- round(cutpoints*age_scale + age_center)
+	cutpoints <- get_age_windows(N)
 	age_bracket_labels <- character()
 	for(i in 1:N) {
-		age_bracket_labels[i] <- paste(cutpoints_years[i], "-", cutpoints_years[i+1] - 1, " years", sep="")
+		age_bracket_labels[i] <- paste(cutpoints, "-", cutpoints[i+1] - 1, " years", sep="")
 	}
 
 	# For each age bin, take equally spaced ages along the way (steps of 0.1)
@@ -217,7 +175,7 @@ do_alt_binned_age_plot <- function(N=10) {
 	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First`=numeric(), `Second`=numeric(), `Third`=numeric())
 	for(i in 1:N) {
 		nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
-		for(j in seq(cutpoints[i], cutpoints[i+1], 0.1)) {
+		for(j in age_to_zage(seq(cutpoints[i], cutpoints[i+1], 1))) {
 			nd_inner <- m$data %>%
 				select(entity, nh_category, mct_animal) %>%
 				filter(mct_animal %in% c("human", "cow", "cat")) %>%
@@ -225,8 +183,7 @@ do_alt_binned_age_plot <- function(N=10) {
 			nd_inner$zage <- j
 			nd <- add_row(nd, nd_inner)
 		}
-		nd <- add_missing_vars(m, nd)
-
+		nd <- add_missing_vars(m, nd, age_min=cutpoints[i], age_max=cutpoints[i+1])
 		preds <- posterior_epred(m, newdata=nd, #transform=TRUE,
 				 re_formula=mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) + entity + gp(zage, by = entity) + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity + nh_category + gp(zage, by = nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category + (0 + nh_category | mct_animal))
 

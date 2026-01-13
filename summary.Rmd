@@ -17,6 +17,7 @@ library(marginaleffects)
 library(knitr)
 options("marginaleffects_posterior_center" = "mean")
 options(width=120, digits=2)
+source("util.R")
 
 m_dil_full <- read_rds("model_objects/dil_model_full.rds") 
 m_dil_no_age <- read_rds("model_objects/dil_model_no_age.rds") 
@@ -137,24 +138,11 @@ x <- as_draws_df(m_dil_full)
 Pro-human bias in the dilemma task manifests as a preference to save humans even when the number of humans and non-humans is equal (so that species is the only influencing factor), i.e. when `h_nh_ratio == 0`.  The two "intercept" terms are directly informative about this, but because it's not super transparent to interpret them in an ordinal model it's easier to just work with outcome predictions.  We can ask the model for the probabilities of the three responses for an average age participant, setting all the individual level predicttors to their most frequent values and averaging over gender and pigs vs cats:
 
 ```{r}
-demogs <- m_dil_full$data %>%
-	select(id, diet,
-	       exposure_sum, smart_sum, sentient_sum, sim_sum,
-	       exposure_diff, smart_diff, sentient_diff, sim_diff) %>%
-	unique()
-
 nd <- expand_grid(h_nh_ratio=0,
 		  zage=0, gender=c(-0.5, 0.5), dilemma_category=c(-0.5, 0.5),
-	     diet = 1,
-	     exposure_sum = median(demogs$exposure_sum),
-	     smart_sum = median(demogs$smart_sum),
-	     sentient_sum = median(demogs$sentient_sum),
-	     sim_sum = median(demogs$sim_sum),
-	     exposure_diff = median(demogs$exposure_diff),
-	     smart_diff = median(demogs$smart_diff),
-	     sentient_diff = median(demogs$sentient_diff),
-	     sim_diff = median(demogs$sim_diff))
-
+	     diet = 1)
+median_individual_predictors <- get_median_predictors()
+nd <- cross_join(nd, median_individual_predictors)
 preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
 ```
 
@@ -394,20 +382,10 @@ my_summary(x,
 ## Dilemma task
 
 ```{r, include=FALSE}
-# Recover age scaling constants
-unscaled_ages <- read_csv("data/combined_dil.csv") %>%
-	pull(age)
-age_center <- mean(unscaled_ages)
-age_scale <- sd(unscaled_ages)
 
 # Iterate over age windows
 N_windows <- 5
-unique_ages <- m_dil_full$data %>%
-	select(id, zage) %>%
-	unique %>%
-	pull(zage)
-cutpoints <- quantile(unique_ages, probs=(1/N_windows)*0:N_windows)
-cutpoints_years <- round(cutpoints*age_scale + age_center)
+cutpoints <- get_age_windows(N_windows)
 
 huge_table <- tibble(dilemma_category=numeric(), h_nh_ratio=numeric(),
 		     age_window=character(), zage=numeric(), diet=integer(), gender=numeric(),
@@ -415,28 +393,15 @@ huge_table <- tibble(dilemma_category=numeric(), h_nh_ratio=numeric(),
 		     exposure_diff=integer(), smart_diff=integer(), sentient_diff=integer(), sim_diff=integer())
 
 for(i in 1:N_windows) {
-	zages=seq(cutpoints[i], cutpoints[i+1], 1 / age_scale)
-
 	nd <- expand_grid(dilemma_category=unique(m_dil_full$data$dilemma_category),
 	                  h_nh_ratio=unique(m_dil_full$data$h_nh_ratio),
-	                  zage = zages)
-	nd$age_window <- paste(sprintf("%02d", cutpoints_years[i]),
-			       " - ", cutpoints_years[i+1] - 1, sep="")
+			  zage=age_to_zage(seq(cutpoints[i], cutpoints[i+1], 1)))
+	nd$age_window <- paste(sprintf("%02d", cutpoints[i]),
+			       " - ", cutpoints[i+1] - 1, sep="")
 	nd$diet <- 1
 	nd$gender <- 0
-
-	varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
-	age_demogs <- m_dil_full$data %>%
-		filter(zage >= zages[1],
-		       zage <  zages[length(zages)]) %>%
-		select(all_of(c("id", varnames))) %>%
-		unique()
-	for(v in varnames) {
-		nd[[v]] <- round(median(age_demogs[[v]]))
-	}
-
-	huge_table <- add_row(huge_table, nd)
+	age_window_median_predictors <- get_median_predictors(cutpoints[i], cutpoints[i+1] - 1)
+	huge_table <- add_row(huge_table, cross_join(nd, age_window_median_predictors))
 }
 
 preds <- avg_predictions(m_dil_full, newdata=huge_table, re_formula=NA, by=c("age_window", "dilemma_category", "h_nh_ratio"))
@@ -563,15 +528,8 @@ avg_comparisons(m_dil_full, newdata=huge_table, variable=list(h_nh_ratio="minmax
 nd <- expand_grid(dilemma_category=unique(m_dil_full$data$dilemma_category),
 	          h_nh_ratio=0, zage=0, diet=1,
 		  gender=c(-0.5, 0.5))
-
-varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-	      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
-demogs <- m_dil_full$data %>%
-	select(all_of(c("id", varnames))) %>%
-	unique()
-for(v in varnames) {
-	nd[[v]] <- round(median(age_demogs[[v]]))
-}
+median_individual_predictors <- get_median_predictors()
+nd <- cross_join(nd, median_individual_predictors)
 
 avg_predictions(m_dil_full, newdata=nd, by=c("gender", "dilemma_category"), re_formula=NA) %>%
 	as_tibble() %>%
@@ -581,7 +539,8 @@ avg_predictions(m_dil_full, newdata=nd, by=c("gender", "dilemma_category"), re_f
 	       Gender = if_else(gender == -0.5, "male", "female"),
 	       Dilemma = if_else(dilemma_category == -0.5, "food", "companion")) %>%
 	select(Gender, Dilemma, Response, estimate, conf.low, conf.high) %>%
-	arrange(Gender, Dilemma, Response)
+	arrange(Gender, Dilemma, Response) %>%
+	kable()
 ```
 
 ```{r}
@@ -594,17 +553,10 @@ avg_predictions(m_dil_full, newdata=nd, by=c("gender", "dilemma_category"), re_f
 # diet is held at 1 (omnivore, the most common value), h_nh_ratio=-2 (an
 # extreme form of the dilemma) and dilemma_category at 0 (again to average out
 # moral divide effects, analogus to holding gender=0).
-nd <- tibble(zage = (seq(5, 25) - age_center) / age_scale, gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0)
-# Use a loop to also set all the individual level metrics to their median
-# values
-varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-	      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
-all_demogs <- m_dil_full$data %>%
-	select(all_of(c("id", varnames))) %>%
-	unique()
-for(v in varnames) {
-	nd[[v]] <- round(median(all_demogs[[v]]))
-}
+nd <- tibble(zage = age_to_zage(seq(5, 25, 1)), gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0)
+# Set all the individual level metrics to their median values
+median_individual_predictors <- get_median_predictors(max_age=25)
+nd <- cross_join(nd, median_individual_predictors)
 # Ask the model for predictions about this dataframe.  Since the only thing
 # which varies is age, we are basically just asking it to present the age
 # curve to us.  This returns a big matrix, each column corresponds to one
@@ -613,8 +565,8 @@ for(v in varnames) {
 # just try it again!  It happens randomly with small probability depending
 # on which posterior samples are chosen, it's usually not hard to get it
 # to succeed.
+nd$age <- zage_to_age(nd$zage)
 preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
-#, ndraws=5000)
 
 # Compute posterior means and 95% CI intervals for each column, and convert
 # age from it's scaled form back to years.  We are constantly using the 3
@@ -624,7 +576,7 @@ preds <- posterior_epred(m_dil_full, newdata=nd, re_formula=NA)
 nd$pmean <- colMeans(preds[,,3])
 nd$ci_lo <- colQuantiles(preds[,,3], probs=0.025)
 nd$ci_hi <- colQuantiles(preds[,,3], probs=0.975)
-nd$age <- nd$zage*age_scale + age_center
+nd$age <- zage_to_age(nd$zage)
 
 nd %>%
 	select(age, pmean) %>%
@@ -682,26 +634,12 @@ quantile(biggest_steps, probs = c(0.025, 0.975))
 ```{r}
 nd_skel <- m_mct_full_mini$data %>%
 	select(entity, nh_category) %>%
-	unique
-
-varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
-demogs <- m_mct_full_mini$data %>%
-	select(all_of(c("id", "diet", varnames))) %>%
 	unique()
-
-nd <- nd_skel
+median_individual_predictors <- get_median_predictors()
+nd <- cross_join(nd_skel, median_individual_predictors)
 nd$zage <- 0
 nd$gender <- 0
 nd$diet <- 1
-nd$exposure_sum <- round(median((demogs$exposure_sum)))
-nd$smart_sum <- round(median((demogs$smart_sum)[1]))
-nd$sentient_sum <- round(median((demogs$sentient_sum)))
-nd$sim_sum <- round(median((demogs$sim_sum)))
-nd$exposure_diff <- round(median((demogs$exposure_diff)))
-nd$smart_diff <- round(median((demogs$smart_diff)[1]))
-nd$sentient_diff <- round(median((demogs$sentient_diff)))
-nd$sim_diff <- round(median((demogs$sim_diff)))
 
 avg_predictions(m_mct_full_mini, newdata=nd, by=c("entity", "nh_category"), re_formula=NA) %>%
 	mutate(group = case_when(group == 1 ~ "Outer circle",
@@ -749,28 +687,15 @@ huge_table <- tibble(entity=numeric(), nh_category=numeric(),
 		     exposure_diff=integer(), smart_diff=integer(), sentient_diff=integer(), sim_diff=integer())
 
 for(i in 1:N_windows) {
-	ages <- seq(window_lbs[i], window_ubs[i], 1)
-	zages <- (ages - age_center) / age_scale
-
-	nd <- expand_grid(entity=c(-0.5, 0.5), nh_category=c(-0.5, 0, 0.5), zage = zages) %>%
+	zages <- age_to_zage(seq(window_lbs[i], window_ubs[i], 1))
+	nd <- expand_grid(entity=c(-0.5, 0.5), nh_category=c(-0.5, 0, 0.5),
+			  zage = age_to_zage(seq(window_lbs[i], window_ubs[i], 1))) %>%
 		filter((entity == 0.5 & nh_category == 0) | (entity == -0.5 & nh_category != 0))
-
 	nd$age_window <- paste(window_lbs[i], " - ", window_ubs[i], sep="")
 	nd$diet <- 1
 	nd$gender <- 0
-
-	varnames <- c("exposure_sum",  "smart_sum",  "sentient_sum",  "sim_sum",
-		      "exposure_diff", "smart_diff", "sentient_diff", "sim_diff")
-	age_demogs <- m_mct_full_mini$data %>%
-		filter(zage >= zages[1],
-		       zage <  zages[length(zages)]) %>%
-		select(all_of(c("id", varnames))) %>%
-		unique()
-	for(v in varnames) {
-		nd[[v]] <- round(median(age_demogs[[v]]))
-	}
-
-	huge_table <- add_row(huge_table, nd)
+	age_window_median_predictors <- get_median_predictors(window_lbs[i], window_ubs[i])
+	huge_table <- add_row(huge_table, cross_join(nd, age_window_median_predictors))
 }
 ```
 
