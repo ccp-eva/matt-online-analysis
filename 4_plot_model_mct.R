@@ -151,14 +151,14 @@ do_binned_age_plot <- function(N=10) {
 	return(p)
 }
 
-#p <- do_binned_age_plot(5)
-#ggsave("plots/mct_age_5bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
-#p <- do_binned_age_plot(6)
-#ggsave("plots/mct_age_6bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
-#p <- do_binned_age_plot(8)
-#ggsave("plots/mct_age_8bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
-#p <- do_binned_age_plot(10)
-#ggsave("plots/mct_age_10bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(5)
+ggsave("plots/mct_age_5bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(6)
+ggsave("plots/mct_age_6bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(8)
+ggsave("plots/mct_age_8bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
+p <- do_binned_age_plot(10)
+ggsave("plots/mct_age_10bins.png", plot=p, dpi=600, width=160, height=80, units="mm")
 
 do_alt_binned_age_plot <- function(N=10) {
 	# Split sampled age range into N equal bins
