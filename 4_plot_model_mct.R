@@ -1,19 +1,23 @@
 library(tidyverse)
 library(brms)
+library(marginaleffects)
 
 source("util.R")
 
 m <- read_rds("model_objects/mct_model_full.rds")
 d <- m$data
 
-get_preds <- function(m, nd) {
+get_preds <- function(m, nd, by="mct_animal") {
 	nd <- add_missing_vars(m, nd)
-	preds <- posterior_epred(m, newdata=nd, transform=TRUE,
-				 re_formula=mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) + entity + gp(zage, by = entity) + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity + nh_category + gp(zage, by = nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category + (0 + nh_category | mct_animal))
-	nd$`First` <- colMeans(preds[,,1])
-	nd$`Second` <- colMeans(preds[,,2])
-	nd$`Third` <- colMeans(preds[,,3])
-	return(nd)
+	avg_predictions(m, newdata=nd, re_formula=~(0 + nh_category | mct_animal),
+		     by=by) %>%
+		as_tibble() %>%
+		select(-conf.low, -conf.high, -df) %>%
+		mutate(group = case_when(group == "1" ~ "First",
+		                         group == "2" ~ "Second",
+		                         group == "3" ~ "Third")) %>%
+		pivot_wider(names_from="group", values_from="estimate") %>%
+		return()
 }
 
 prep_for_plot <- function(d) {
@@ -35,9 +39,7 @@ prep_for_plot <- function(d) {
 nd <- d %>%
 	select(entity, nh_category, mct_animal) %>%
 	unique()
-
 p <- get_preds(m, nd) %>%
-	select(mct_animal, `First`, `Second`, `Third`) %>%
 	prep_for_plot() %>%
 	ggplot() +
 	geom_col(aes(x=circle, y=prob, fill=group)) +
@@ -59,7 +61,6 @@ p <- get_preds(m, nd) %>%
 
 ggsave("plots/average_mct_preds.png", plot=p, dpi=600, width=160, height=30, units="mm")
 
-
 ###############################################################################
 # Smart sum plot
 ###############################################################################
@@ -73,7 +74,7 @@ for(z in min(d$smart_sum):max(d$smart_sum)) {
 	nd <- add_row(nd, r)
 }
 
-p <- get_preds(m, nd) %>%
+p <- get_preds(m, nd, by=c("mct_animal", "smart_sum")) %>%
 	select(mct_animal, smart_sum, `First`, `Second`, `Third`) %>%
 	prep_for_plot() %>%
 	ggplot() +
@@ -87,10 +88,6 @@ ggsave("plots/circle_preds_by_smart_sum.png", plot=p, scale=0.5)
 
 do_binned_age_plot <- function(N=10) {
 	# Split sampled age range into N equal bins
-	unique_ages <- d %>%
-		select(id, zage) %>%
-		unique %>%
-		pull(zage)
 	cutpoints <- get_age_windows(N)
 	age_bracket_labels <- character()
 	for(i in 1:N) {
@@ -101,28 +98,27 @@ do_binned_age_plot <- function(N=10) {
 	# and get predictions from the model for each.
 	# Then average over them all to get predictions for the bin as a whole.
 	# Add each bin's predictions to an overall result table, plot_t
-	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First`=numeric(), `Second`=numeric(), `Third`=numeric())
 	for(i in 1:N) {
-		nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
-		for(j in age_to_zage(seq(cutpoints[i], cutpoints[i+1], 1))) {
-			nd_inner <- m$data %>%
+		nd_inner <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), age=numeric(), age_bracket=numeric())
+		for(j in cutpoints[i]:cutpoints[i+1]) {
+			nd_inner2 <- m$data %>%
 				select(entity, nh_category, mct_animal) %>%
 				unique
-			nd_inner$zage <- j
+			nd_inner2$age <- j
+			nd_inner <- add_row(nd_inner, nd_inner2)
+		}
+		nd_inner <- add_missing_vars(m, nd_inner, age_min=cutpoints[i], age_max=cutpoints[i+1])
+		nd_inner$age_bracket <- i
+		if(i == 1) {
+			nd <- nd_inner
+		} else {
 			nd <- add_row(nd, nd_inner)
 		}
-		nd <- add_missing_vars(m, nd, age_min=cutpoints[i], age_max=cutpoints[i+1])
-		nd <- get_preds(m, nd) %>%
-			group_by(entity, nh_category, mct_animal) %>%
-			summarise(`First` = mean(`First`),
-				  `Second` = mean(`Second`),
-				  `Third` = mean(`Third`))
-		nd$age_bracket <- i
-		plot_t <- rbind(plot_t, nd)
 	}
+	nd$zage <- age_to_zage(nd$age)
 
 	# Now plot the averaged predictions
-	p <- plot_t %>%
+	p <- get_preds(m, nd, by=c("entity", "nh_category", "mct_animal", "age_bracket")) %>%
 		ungroup() %>%
 		prep_for_plot() %>%
 		mutate(age_bracket = factor(age_bracket, labels=age_bracket_labels)) %>%
@@ -165,59 +161,46 @@ do_alt_binned_age_plot <- function(N=10) {
 	cutpoints <- get_age_windows(N)
 	age_bracket_labels <- character()
 	for(i in 1:N) {
-		age_bracket_labels[i] <- paste(cutpoints, "-", cutpoints[i+1] - 1, " years", sep="")
+		age_bracket_labels[i] <- paste(cutpoints[i], "-", cutpoints[i+1] - 1, " years", sep="")
 	}
 
 	# For each age bin, take equally spaced ages along the way (steps of 0.1)
 	# and get predictions from the model for each.
 	# Then average over them all to get predictions for the bin as a whole.
 	# Add each bin's predictions to an overall result table, plot_t
-	plot_t <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), `First`=numeric(), `Second`=numeric(), `Third`=numeric())
 	for(i in 1:N) {
-		nd <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), zage=numeric())
-		for(j in age_to_zage(seq(cutpoints[i], cutpoints[i+1], 1))) {
-			nd_inner <- m$data %>%
+		nd_inner <- tibble(entity=numeric(), nh_category=numeric(), mct_animal=character(), age=numeric(), age_bracket=numeric())
+		for(j in cutpoints[i]:cutpoints[i+1]) {
+			nd_inner2 <- m$data %>%
 				select(entity, nh_category, mct_animal) %>%
 				filter(mct_animal %in% c("human", "cow", "cat")) %>%
 				unique
-			nd_inner$zage <- j
+			nd_inner2$age <- j
+			nd_inner <- add_row(nd_inner, nd_inner2)
+		}
+		nd_inner <- add_missing_vars(m, nd_inner, age_min=cutpoints[i], age_max=cutpoints[i+1])
+		nd_inner$age_bracket <- i
+		if(i == 1) {
+			nd <- nd_inner
+		} else {
 			nd <- add_row(nd, nd_inner)
 		}
-		nd <- add_missing_vars(m, nd, age_min=cutpoints[i], age_max=cutpoints[i+1])
-		preds <- posterior_epred(m, newdata=nd, #transform=TRUE,
-				 re_formula=mct_position_numeric ~ gp(zage) + gender + mo(diet) + mo(exposure_sum) + mo(smart_sum) + mo(sentient_sum) + mo(sim_sum) + entity + gp(zage, by = entity) + mo(diet):entity + mo(exposure_sum):entity + mo(smart_sum):entity + mo(sentient_sum):entity + mo(sim_sum):entity + nh_category + gp(zage, by = nh_category) + mo(diet):nh_category + mo(exposure_diff):nh_category + mo(smart_diff):nh_category + mo(sentient_diff):nh_category + mo(sim_diff):nh_category + (0 + nh_category | mct_animal))
-
-		lord_t <- tibble(entity=numeric(), nh_category=numeric(), `Third`=numeric())
-		for(j in 1:nrow(nd)) {
-			lord_t <- add_row(lord_t,
-					  entity=nd$entity[j],
-					  nh_category=nd$nh_category[j],
-					  `Third` = preds[,j,3])
-		}
-
-		lord <- lord_t %>%
-			group_by(entity, nh_category) %>%
-			summarise(mean = mean(`Third`),
-				  hpd_lo = quantile(`Third`, probs=0.025),
-				  hpd_hi = quantile(`Third`, probs=0.975))
-
-
-		lord$age_bracket <- i
-		plot_t <- rbind(plot_t, lord)
 	}
+	nd$zage <- age_to_zage(nd$age)
 
 	# Now plot the averaged predictions
-	p <- plot_t %>%
-		ungroup() %>%
-#		prep_for_plot() %>%
+	nd <- add_missing_vars(m, nd)
+	p <- avg_predictions(m, newdata=nd, re_formula=~(0 + nh_category | mct_animal),
+			     by=c("mct_animal", "age_bracket")) %>%
+		as_tibble() %>%
+		filter(group == "3") %>%
 		mutate(age_bracket = factor(age_bracket, labels=age_bracket_labels),
-	       group = case_when(nh_category == -0.5 ~ "Food animal",
-	                         nh_category == +0.5 ~ "Companion animal",
-	                         nh_category == 0.0~ "Human")
-		       ) %>%
+	               group = case_when(mct_animal == "human" ~ "Human",
+	                                 mct_animal %in% c("sheep", "chicken", "cow", "pig") ~ "Food animal",
+	                                 mct_animal %in% c("cat", "dog", "rabbit", "goldfish") ~ "Companion animal")) %>%
 		ggplot() +
-		geom_line(aes(x=age_bracket, y=mean, color=group, group=group)) +
-		geom_ribbon(aes(x=age_bracket, ymin=hpd_lo, ymax=hpd_hi, fill=group, group=group), alpha=0.25)
+		geom_line(aes(x=age_bracket, y=estimate, color=group, group=group)) +
+		geom_ribbon(aes(x=age_bracket, ymin=conf.low, ymax=conf.high, fill=group, group=group), alpha=0.25)
 
 	# Done
 	return(p)
