@@ -696,7 +696,7 @@ for(i in 1:N_windows) {
 	nd$age_window <- paste(window_lbs[i], " - ", window_ubs[i], sep="")
 	nd$age_window <- paste(sprintf("%02d", window_lbs[i]),
 			       " - ",
-			       sprintf("%02d", window_ubs[i+1])
+			       sprintf("%02d", window_ubs[i])
 			       , sep="")
 	nd$diet <- 1
 	nd$gender <- 0
