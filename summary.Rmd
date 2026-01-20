@@ -397,7 +397,9 @@ for(i in 1:N_windows) {
 	                  h_nh_ratio=unique(m_dil_full$data$h_nh_ratio),
 			  zage=age_to_zage(seq(cutpoints[i], cutpoints[i+1], 1)))
 	nd$age_window <- paste(sprintf("%02d", cutpoints[i]),
-			       " - ", cutpoints[i+1] - 1, sep="")
+			       " - ",
+			       sprintf("%02d", cutpoints[i+1] - 1)
+			       , sep="")
 	nd$diet <- 1
 	nd$gender <- 0
 	age_window_median_predictors <- get_median_predictors(cutpoints[i], cutpoints[i+1])
@@ -692,6 +694,10 @@ for(i in 1:N_windows) {
 			  zage = age_to_zage(seq(window_lbs[i], window_ubs[i], 1))) %>%
 		filter((entity == 0.5 & nh_category == 0) | (entity == -0.5 & nh_category != 0))
 	nd$age_window <- paste(window_lbs[i], " - ", window_ubs[i], sep="")
+	nd$age_window <- paste(sprintf("%02d", window_lbs[i]),
+			       " - ",
+			       sprintf("%02d", window_ubs[i+1])
+			       , sep="")
 	nd$diet <- 1
 	nd$gender <- 0
 	age_window_median_predictors <- get_median_predictors(window_lbs[i], window_ubs[i])
