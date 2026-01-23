@@ -676,7 +676,7 @@ avg_comparisons(m_mct_full_mini, newdata=filter(nd, nh_category < 0), variables=
 
 ```{r}
 window_lbs <- c(5,  10, 15, 20, 30, 40, 50, 70)
-window_ubs <- c(9,  14, 19, 29, 39, 49, 69, 89)
+window_ubs <- c(10, 15, 20, 30, 40, 50, 60, 90)
 stopifnot(length(window_lbs) == length(window_ubs))
 N_windows <- length(window_lbs)
 
@@ -696,7 +696,7 @@ for(i in 1:N_windows) {
 	nd$age_window <- paste(window_lbs[i], " - ", window_ubs[i], sep="")
 	nd$age_window <- paste(sprintf("%02d", window_lbs[i]),
 			       " - ",
-			       sprintf("%02d", window_ubs[i])
+			       sprintf("%02d", window_ubs[i] - 1)
 			       , sep="")
 	nd$diet <- 1
 	nd$gender <- 0
