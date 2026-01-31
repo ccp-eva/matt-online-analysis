@@ -566,7 +566,7 @@ avg_predictions(m_dil_full, newdata=nd, by=c("gender", "dilemma_category"), re_f
 # diet is held at 1 (omnivore, the most common value), h_nh_ratio=-2 (an
 # extreme form of the dilemma) and dilemma_category at 0 (again to average out
 # moral differentiation effects, analogus to holding gender=0).
-nd <- tibble(zage = age_to_zage(seq(5, 26, 1)), gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0)
+nd <- tibble(zage = age_to_zage(seq(5, 25, 1)), gender=0, diet=1, h_nh_ratio=-2, dilemma_category=0)
 # Set all the individual level metrics to their median values
 median_individual_predictors <- get_median_predictors(max_age=26)
 nd <- cross_join(nd, median_individual_predictors)
