@@ -2,7 +2,7 @@
 
 library(tidyverse)
 library(brms)
-
+source("util.R")
 #### Variables with Embedded Model (entity, category, h_nh_ratio) ####
 
 # Purpose: After adjusting, the posterior means (and CIs) reflect the effect
@@ -13,21 +13,7 @@ library(brms)
 
 #### mini - mct ####
 m <- read_rds("model_objects/mct_model_full_mini.rds")
-d <- m$data
-demogs <- d %>%
-  select(id, contains("_sum"), contains("_diff")) %>%
-  unique
-
-nd <- tibble(zage=0, gender=0, diet=1,
-             exposure_sum = round(median(demogs$exposure_sum)),
-             smart_sum = round(median(demogs$smart_sum)),
-             sentient_sum = round(median(demogs$sentient_sum)),
-             sim_sum = round(median(demogs$sim_sum)),
-             exposure_diff = round(median(demogs$exposure_diff)),
-             smart_diff = round(median(demogs$smart_diff)),
-             sentient_diff = round(median(demogs$sentient_diff)),
-             sim_diff = round(median(demogs$sim_diff)))
-
+nd <- cbind(tibble(zage=0, gender=0, diet=1), get_median_predictors())
 # Extracting "typical entity effect"
 nd$nh_category <- 0
 nd$entity <- -0.5
@@ -62,21 +48,6 @@ mean(sign(nhcat_effect) == sign(mean(nhcat_effect)))
 
 #### mct - full (WITH GOLDFISH) ####
 m <- read_rds("model_objects/mct_model_linear_age.rds")
-d <- m$data
-demogs <- d %>%
-  select(id, contains("_sum"), contains("_diff")) %>%
-  unique
-
-nd <- tibble(zage=0, gender=0, diet=1,
-             exposure_sum = round(median(demogs$exposure_sum)),
-             smart_sum = round(median(demogs$smart_sum)),
-             sentient_sum = round(median(demogs$sentient_sum)),
-             sim_sum = round(median(demogs$sim_sum)),
-             exposure_diff = round(median(demogs$exposure_diff)),
-             smart_diff = round(median(demogs$smart_diff)),
-             sentient_diff = round(median(demogs$sentient_diff)),
-             sim_diff = round(median(demogs$sim_diff)))
-
 # Extracting "typical entity effect"
 nd$nh_category <- 0
 nd$entity <- -0.5
@@ -111,21 +82,6 @@ mean(sign(nhcat_effect) == sign(mean(nhcat_effect)))
 
 #### mct - full (WITHOUT GOLDFISH) ####
 m <- read_rds("model_objects/mct_model_linear_age_without_goldfish.rds")
-d <- m$data
-demogs <- d %>%
-  select(id, contains("_sum"), contains("_diff")) %>%
-  unique
-
-nd <- tibble(zage=0, gender=0, diet=1,
-             exposure_sum = round(median(demogs$exposure_sum)),
-             smart_sum = round(median(demogs$smart_sum)),
-             sentient_sum = round(median(demogs$sentient_sum)),
-             sim_sum = round(median(demogs$sim_sum)),
-             exposure_diff = round(median(demogs$exposure_diff)),
-             smart_diff = round(median(demogs$smart_diff)),
-             sentient_diff = round(median(demogs$sentient_diff)),
-             sim_diff = round(median(demogs$sim_diff)))
-
 # Extracting "typical entity effect"
 nd$nh_category <- 0
 nd$entity <- -0.5
@@ -160,20 +116,6 @@ mean(sign(nhcat_effect) == sign(mean(nhcat_effect)))
 
 #### dilemma (model including all human vs. animal dilemmas) ####
 m <- read_rds("model_objects/dil_model_full.rds")
-d <- m$data
-demogs <- d %>%
-  select(id, contains("_sum"), contains("_diff")) %>%
-  unique
-
-nd <- tibble(zage=0, gender=0, diet=1,
-             exposure_sum = round(median(demogs$exposure_sum)),
-             smart_sum = round(median(demogs$smart_sum)),
-             sentient_sum = round(median(demogs$sentient_sum)),
-             sim_sum = round(median(demogs$sim_sum)),
-             exposure_diff = round(median(demogs$exposure_diff)),
-             smart_diff = round(median(demogs$smart_diff)),
-             sentient_diff = round(median(demogs$sentient_diff)),
-             sim_diff = round(median(demogs$sim_diff)))
 
 # Extracting "typical ratio effect"
 nd$dilemma_category <- 0
