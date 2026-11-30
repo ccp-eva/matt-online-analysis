@@ -1,7 +1,7 @@
 ---
 title: "Online MATT studies"
 subtitle: "Model summaries"
-author: "Luke Maurits <<luke_maurits@eva.mpg.de>>"
+author: "anonymized"
 date: "`r Sys.Date()`"
 output:
   pdf_document:
@@ -63,11 +63,11 @@ my_summary <- function(x, ...) {
 ## Dilemma task
 
 ```{r}
-k_fold_m_dil_full <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_full_new.rds")
-k_fold_m_dil_no_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_no_age.rds")
-k_fold_m_dil_linear_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_linear_age.rds")
-k_fold_m_dil_no_preds <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_no_preds.rds")
-loo_compare(k_fold_m_dil_full, k_fold_m_dil_no_age, k_fold_m_dil_linear_age, k_fold_m_dil_no_preds)
+#k_fold_m_dil_full <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_full_new.rds")
+#k_fold_m_dil_no_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_no_age.rds")
+#k_fold_m_dil_linear_age <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_linear_age.rds")
+#k_fold_m_dil_no_preds <- read_rds("model_objects/matt_online_dil_k_folds/dil_kfold_no_preds.rds")
+#loo_compare(k_fold_m_dil_full, k_fold_m_dil_no_age, k_fold_m_dil_linear_age, k_fold_m_dil_no_preds)
 ```
 
 ## Cat Cow Dilemma
@@ -157,7 +157,7 @@ step_2 <- x$`simo_modiet1[2]`
 mean(step_2 > step_1)
 ```
 
-ADJUST mo variable estimate to reflect the total effect
+ADJUST mo variable main effect estimates to reflect the total effect from lowest to highest level.
 
 The 95% CI intervals for the effects of `sim_sum` and `smart_sum` entirely exclude zero, i.e. we are extremely certain that they have an effect. A greater difference in perceived smartness between humans and non-humans (cows and cats, respectively) is associated with a higher pro-human bias. In contrast, a greater perceived similarity between humans and non-humans is associated with a lower pro-human bias. The CI interval for the effect of `diet` includes zero but the posterior probability of a negative effect is 0.93 which is still very high and we can claim an effect of diet with confidence (i.e., the less animal products one consumes is associated with lower PHB). For `gender` we are moderately certain (85%) of a negative effect, i.e., being female is associated with reduced PHB. For `sentient_sum`, we are weakly certain of a negative effect, meaning that a greater difference in perceived sentience between humans and non-humans is associated with a lower pro-human bias. Correct?? 
 
@@ -814,62 +814,65 @@ cor.test(ids_by_mct_moraldiv, ids_by_dil_moraldiv, method="kendall")
 # Task comparisons
 
 ```{r}
-get_ranefs <- function(m, coef, label, N=5) {
-	ranefs <- ranef(m)$id
-	rt <- tibble(id = rownames(ranefs),
-		     rint = ranefs[,"Estimate", coef])
-	quantiles = seq(0, 1, 1/N)
-	cutoffs <- quantile(rt$rint, p=quantiles)
-	rt[[label]] <- cut(rt$rint, cutoffs, include.lowest=TRUE, labels=1:N)
-	return(rt)
+get_ranefs <- function(m, coef, label, N = 5) {
+  ranefs <- ranef(m)$id
+  rt <- tibble(
+    id = rownames(ranefs),
+    rint = ranefs[, "Estimate", coef]
+  )
+  quantiles <- seq(0, 1, 1/N)
+  cutoffs <- quantile(rt$rint, p = quantiles)
+  rt[[label]] <- cut(
+    rt$rint,
+    cutoffs,
+    include.lowest = TRUE,
+    labels = 1:N
+  )
+  return(rt)
 }
 
-rt <-  get_ranefs(m_dil_full, "dilemma_category", "dil_binned", 10)
-bin_means <- rt %>% group_by(dil_binned) %>% summarise(mean_dil_ranef = mean(rint))
-rt <- left_join(rt, bin_means)
+rt_dil <- get_ranefs(m_dil_full, "Intercept", "dil_binned", 10)
+dil_bin_means <- rt_dil %>%
+  group_by(dil_binned) %>%
+  summarise(mean_dil_intercept = mean(rint), .groups = "drop")
+rt_dil <- left_join(rt_dil, dil_bin_means, by = "dil_binned")
 
-rt2 <- get_ranefs(m_mct_full_mini, "nh_category", "mct_binned", 10)
-bin_means2 <- rt2 %>% group_by(mct_binned) %>% summarise(mean_mct_ranef = mean(rint))
-rt2 <- left_join(rt2, bin_means2)
+rt_mct <- get_ranefs(m_mct_full_mini, "nh_category", "mct_binned", 10)
+mct_bin_means <- rt_mct %>% group_by(mct_binned) %>%
+  summarise(mean_mct_ranef = mean(rint), .groups = "drop")
+rt_mct <- left_join(rt_mct, mct_bin_means, by = "mct_binned")
 
-rt <- left_join(select(rt, id, dil_binned, mean_dil_ranef),
-		select(rt2, id, mct_binned, mean_mct_ranef))
+rt <- rt_dil %>% select(id, dil_binned, mean_dil_intercept) %>%
+  left_join(rt_mct %>% select(id, mct_binned, mean_mct_ranef), by = "id")
 
 d_dil_comp_food <- read_csv("data/combined_dil_comp_food.csv")
-d <- d_dil_comp_food %>%
-	select(id, choice_species) %>%
-	mutate(id=as.character(id)) %>%
-	right_join(rt)
+d_choices <- d_dil_comp_food %>%
+  select(id, choice_species) %>%
+  mutate(id = as.character(id))
+d <- d_choices %>%
+  right_join(rt, by = "id")
 
-d_dilemma_comparison <- d %>%
-	group_by(dil_binned, mean_dil_ranef) %>%
-	summarise(N_cows = sum(choice_species == "cow"),
-		  N_cant=sum(choice_species == "cantDecide"),
-		  N_cats=sum(choice_species == "cat"))
-d_dilemma_comparison %>%
-	rename(Bin = dil_binned,
-               `Mean random effect value` = mean_dil_ranef,
-	       `N cows` = N_cows,
-	       `N cant devide` = N_cant,
-	       `N cats` = N_cats) %>%
-	kable()
-cor.test(d_dilemma_comparison$mean_dil_ranef, d_dilemma_comparison$N_cows)
-cor.test(d_dilemma_comparison$mean_dil_ranef, d_dilemma_comparison$N_cats)
+#### PHB + MD within the dilemma task ####
+d_dil_comparison <- d %>%
+  group_by(dil_binned, mean_dil_intercept) %>%
+  summarise(
+    N_cows = sum(choice_species == "cow", na.rm = TRUE),
+    N_cant = sum(choice_species == "cantDecide", na.rm = TRUE),
+    N_cats = sum(choice_species == "cat", na.rm = TRUE),
+    cat_cow_diff = N_cats - N_cows,
+    .groups = "drop")
+cor.test(d_dil_comparison$mean_dil_intercept, d_dil_comparison$cat_cow_diff)
 
+#### Moral differentiation across tasks ####
 d_mct_comparison <- d %>%
-	group_by(mct_binned, mean_mct_ranef) %>%
-	summarise(N_cows = sum(choice_species == "cow"),
-		  N_cant=sum(choice_species == "cantDecide"),
-		  N_cats=sum(choice_species == "cat"))
-d_mct_comparison %>%
-	rename(Bin = mct_binned,
-               `Mean random effect value` = mean_mct_ranef,
-	       `N cows` = N_cows,
-	       `N cant devide` = N_cant,
-	       `N cats` = N_cats) %>%
-	kable()
-cor.test(d_mct_comparison$mean_mct_ranef, d_mct_comparison$N_cows)
-cor.test(d_mct_comparison$mean_mct_ranef, d_mct_comparison$N_cats)
+  group_by(mct_binned, mean_mct_ranef) %>%
+  summarise(
+    N_cows = sum(choice_species == "cow", na.rm = TRUE),
+    N_cant = sum(choice_species == "cantDecide", na.rm = TRUE),
+    N_cats = sum(choice_species == "cat", na.rm = TRUE),
+    cat_cow_diff = N_cats - N_cows,
+    .groups = "drop")
+cor.test(d_mct_comparison$mean_mct_ranef, d_mct_comparison$cat_cow_diff)
 ```
 
 
