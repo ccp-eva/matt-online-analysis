@@ -1,29 +1,10 @@
-# Project Title
-> Oneliner about your project 
+# Moral Concern Toward Humans and Other Animals Across Age
 
-## Abstract
-Paste your Abstract in here.
+This repository contains the data and R code for the analyses supporting the
+article "Moral Concern Toward Humans and Other Animals Across Age: Insights
+from Multiple Measures and Open-Ended Reasoning" (DOI: 10.1111/desc.70325)
+by Noemi Thiede et al.
 
 ## Publication Links
-- [Journal](https://#)
-- [Preprint](https://#)
-- [OSF](https://#)
-- [Zenodo](https://#)
-- [Figshare](https://#)
 
-## Repository Structure
-### data
-You can retrieve the data here ...
-
-### docs
-Procedures and coding schema can be found here. It is structured like this... 
-
-### Use CFF for Documents/Articles
-
-Use the `preferred-citation` key in the cff if you want to get a correct bibtext file:
-More here: https://docs.github.com/en/github/creating-cloning-and-archiving-repositories/creating-a-repository-on-github/about-citation-files#citing-something-other-than-software
-
-
-## Installation Instructions
-lalaliii
-
+- [OSF project](https://osf.io/c6xwh/overview)
